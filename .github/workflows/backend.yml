@@ -38,3 +38,19 @@ jobs:
         env:
           TEST_DATABASE_URL: postgresql://postgres:local-ci-only-password@localhost:5432/abysscore_test
         run: npm test
+      - name: Проверить запуск API с отдельной ролью БД
+        env:
+          API_DOMAIN: ci.example.invalid
+          POSTGRES_ADMIN_PASSWORD: compose-ci-admin-password-only
+          POSTGRES_APP_PASSWORD: compose-ci-app-password-only
+        run: |
+          docker compose -f backend/deploy/compose.yml config --quiet
+          docker compose -f backend/deploy/compose.yml up -d --build --wait --wait-timeout 120 db api
+          docker compose -f backend/deploy/compose.yml exec -T api node --input-type=module < backend/test/compose-smoke.mjs
+      - name: Удалить временные контейнеры теста
+        if: always()
+        env:
+          API_DOMAIN: ci.example.invalid
+          POSTGRES_ADMIN_PASSWORD: compose-ci-admin-password-only
+          POSTGRES_APP_PASSWORD: compose-ci-app-password-only
+        run: docker compose -f backend/deploy/compose.yml down -v
