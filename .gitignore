@@ -30,6 +30,7 @@ xcuserdata/
 *.ipa
 ios/*.xcodeproj/
 ios/*.xcworkspace/
+ios/Generated/
 .DS_Store
 
 # Локальные инструменты

@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">ABYSSCORE</string>
-    <string name="foundation_status">Начальный каркас приложения.\nVPN пока не подключён.</string>
+    <string name="startup_tagline_first">СВОБОДА БЕЗ ГРАНИЦ</string>
+    <string name="startup_tagline_second">ЗАЩИТА БЕЗ УСИЛИЙ</string>
+    <string name="startup_version">Версия %1$s</string>
+    <string name="startup_accessibility">ABYSSCORE. Свобода без границ. Защита без усилий. Версия %1$s.</string>
 </resources>

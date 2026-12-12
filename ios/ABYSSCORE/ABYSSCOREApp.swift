@@ -4,7 +4,7 @@ import SwiftUI
 struct ABYSSCOREApp: App {
     var body: some Scene {
         WindowGroup {
-            FoundationView()
+            StartupView()
         }
     }
 }

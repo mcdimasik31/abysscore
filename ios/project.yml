@@ -14,13 +14,18 @@ targets:
     platform: iOS
     sources:
       - ABYSSCORE
+    info:
+      path: Generated/Info.plist
+      properties:
+        CFBundleDisplayName: ABYSSCORE
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.abysscore.vpn
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: ABYSSCORE
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         TARGETED_DEVICE_FAMILY: "1,2"
 schemes:
   ABYSSCORE:

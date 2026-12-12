@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="384dp" android:height="682.67dp"
+    android:viewportWidth="1152" android:viewportHeight="2048">
+    <path android:fillColor="@color/startup_foreground"
+        android:pathData="M544,662 L586,662 L682,830 L601,875 L568,813 L512,910 L420,949 L696,838 L590,988 L438,1028 L385,1122 L276,1122 Z M629,715 L776,766 C770,930 692,1071 564,1125 C520,1110 478,1080 446,1043 L503,1027 C520,1047 540,1060 564,1071 C665,1014 718,920 725,801 L665,778 Z M762,930 L877,1122 L765,1122 L710,1029 Z" />
+</vector>
