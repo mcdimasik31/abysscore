@@ -1,0 +1,40 @@
+name: Проверка API и базы данных
+on:
+  push:
+    branches: [main]
+    paths: ["backend/**", ".github/workflows/backend.yml"]
+  pull_request:
+    paths: ["backend/**", ".github/workflows/backend.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: abysscore_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: local-ci-only-password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d abysscore_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Установить драйвер PostgreSQL
+        working-directory: backend
+        run: npm install --ignore-scripts
+      - name: Проверить HTTP API и PostgreSQL
+        working-directory: backend
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:local-ci-only-password@localhost:5432/abysscore_test
+        run: npm test

@@ -8,6 +8,7 @@ settings:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
+    ABYSSCORE_API_URL: ""
 targets:
   ABYSSCORE:
     type: application
@@ -18,6 +19,7 @@ targets:
       path: Generated/Info.plist
       properties:
         CFBundleDisplayName: ABYSSCORE
+        ABYSSCORE_API_URL: "$(ABYSSCORE_API_URL)"
         UILaunchScreen:
           UIColorName: LaunchBackground
         UIApplicationSceneManifest:

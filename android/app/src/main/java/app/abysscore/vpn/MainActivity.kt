@@ -3,17 +3,47 @@ package app.abysscore.vpn
 import android.app.Activity
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.content.Context
+import android.content.res.Configuration
+import java.util.concurrent.Executors
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 
 class MainActivity : Activity() {
+    private val worker = Executors.newSingleThreadExecutor()
+    private val handler = Handler(Looper.getMainLooper())
+    private fun chosenDark(): Boolean {
+        val prefs = getSharedPreferences("appearance", Context.MODE_PRIVATE)
+        return if (prefs.contains("dark")) prefs.getBoolean("dark", false)
+        else resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+    }
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        worker.shutdownNow()
+        super.onDestroy()
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 31) {
             splashScreen.setOnExitAnimationListener { it.remove() }
         }
-        setContentView(StartupView(this))
+        val dark = chosenDark()
+        val configuration = Configuration(resources.configuration).apply {
+            uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                if (dark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+        }
+        setContentView(StartupView(createConfigurationContext(configuration)))
+        handler.postDelayed({
+            if (!isFinishing && !isDestroyed) {
+                window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
+                setContentView(AuthForm(this, worker, chosenDark()) { value ->
+                    window.decorView.setBackgroundColor(if (value) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+                })
+            }
+        }, if (savedInstanceState == null) 1000L else 0L)
         hideSystemBars()
     }
 

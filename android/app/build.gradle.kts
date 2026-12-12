@@ -13,6 +13,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        resValue("string", "api_base_url", providers.gradleProperty("ABYSSCORE_API_URL").orElse("").get())
     }
 
     compileOptions {
