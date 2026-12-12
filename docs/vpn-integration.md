@@ -1,5 +1,19 @@
 # Подключение AmneziaWG
 
+## Проверки 12 декабря 2026 года
+
+[Мобильная сборка](https://github.com/mcdimasik31/abysscore/actions/runs/49020547601)
+для коммита 3aec910 завершилась успешно: Android APK, unit-тесты и Lint;
+iOS Simulator и iPhone без подписи, включая встраивание Packet Tunnel.
+В APK проверено наличие движка для трёх ABI и THIRD_PARTY_NOTICES.
+Артефакт ABYSSCORE-android-debug доступен в этом запуске Actions.
+
+[Серверные проверки](https://github.com/mcdimasik31/abysscore/actions/runs/49019853266):
+11 тестов API/PostgreSQL, 5 проверок сохранения параметров развёртывания и запуск
+Compose с ограниченной ролью БД прошли успешно.
+Это проверки в CI: развёртывание на VPS и handshake с реальным сервером
+ещё не выполнялись.
+
 Клиенты используют закреплённые версии upstream SDK, см. third_party/README.md.
 На Android собирается Go userspace bridge для arm64-v8a, armeabi-v7a и x86_64.
 На Apple — мост для iOS Simulator (arm64/x86_64) и iPhone/iPad (arm64),
