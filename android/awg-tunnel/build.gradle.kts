@@ -8,6 +8,7 @@ val buildBridge by tasks.registering(Exec::class) {
     inputs.file(rootProject.file("../scripts/prepare-go.sh"))
     inputs.file(rootProject.file("../scripts/collect-vpn-licenses.py"))
     outputs.dir(nativeOutput)
+    outputs.file(rootProject.file("app/build/generated/vpnNotices/THIRD_PARTY_NOTICES.txt"))
     commandLine("bash", rootProject.file("../scripts/build-android-bridge.sh"), nativeOutput.get().asFile)
 }
 android {

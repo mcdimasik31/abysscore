@@ -20,7 +20,10 @@ enum VpnSecrets {
         lookup[kSecReturnPersistentRef as String] = true
         var reference: CFTypeRef?
         guard SecItemCopyMatching(lookup as CFDictionary, &reference) == errSecSuccess,
-              let data = reference as? Data else { throw VpnFailure.storage }
+              let data = reference as? Data else {
+            SecItemDelete(query as CFDictionary)
+            throw VpnFailure.storage
+        }
         return data
     }
     static func load(reference: Data) throws -> String {

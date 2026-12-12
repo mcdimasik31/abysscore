@@ -40,6 +40,8 @@ import NetworkExtension
         guard !busy && !running else { return }
         busy = true; errorMessage = nil
         var newReference: Data?
+        var preferencesSaved = false
+        let configured = manager ?? NETunnelProviderManager()
         let oldProtocol = manager?.protocolConfiguration
         let oldReference = (oldProtocol as? NETunnelProviderProtocol)?.passwordReference
         defer { busy = false }
@@ -48,7 +50,6 @@ import NetworkExtension
             let profile = try VpnProfile.parse(raw)
             let reference = try VpnSecrets.save(raw)
             newReference = reference
-            let configured = manager ?? NETunnelProviderManager()
             let proto = NETunnelProviderProtocol()
             proto.providerBundleIdentifier = providerID
             proto.serverAddress = profile.peers[0].endpoint?.stringRepresentation ?? "ABYSSCORE"
@@ -57,12 +58,16 @@ import NetworkExtension
             configured.localizedDescription = "ABYSSCORE"
             configured.isEnabled = true
             try await configured.saveToPreferences()
-            try await configured.loadFromPreferences()
+            preferencesSaved = true
             manager = configured; hasProfile = true; status = "Личный профиль сохранён"
             if let oldReference { try? VpnSecrets.remove(reference: oldReference) }
+            // Once preferences are committed, retain their Keychain reference even if reload fails.
+            try await configured.loadFromPreferences()
         } catch {
-            if let newReference { try? VpnSecrets.remove(reference: newReference) }
-            manager?.protocolConfiguration = oldProtocol
+            if !preferencesSaved {
+                if let newReference { try? VpnSecrets.remove(reference: newReference) }
+                manager?.protocolConfiguration = oldProtocol
+            }
             errorMessage = (error as? VpnFailure)?.localizedDescription ?? VpnFailure.permission.localizedDescription
         }
     }
