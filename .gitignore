@@ -1,0 +1,36 @@
+# Личные конфигурации и секреты
+*.conf
+*.ovpn
+*.key
+*.pem
+*.p12
+*.mobileprovision
+*.jks
+*.keystore
+.env
+.env.*
+!.env.example
+secrets/
+private/
+local.properties
+
+# Android / Gradle
+.gradle/
+.kotlin/
+**/build/
+*.apk
+*.aab
+.idea/
+*.iml
+
+# Apple
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.ipa
+ios/*.xcodeproj/
+ios/*.xcworkspace/
+.DS_Store
+
+# Локальные инструменты
+__pycache__/
