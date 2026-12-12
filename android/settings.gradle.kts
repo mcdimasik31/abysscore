@@ -14,3 +14,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "ABYSSCORE"
 include(":app")
+include(":awg-tunnel")

@@ -3,13 +3,20 @@ name: Сборка Android и iOS
 on:
   push:
     branches: [main]
-    paths: ["android/**", "ios/**", ".github/workflows/build.yml"]
+    paths: ["android/**", "ios/**", "third_party/**", ".gitmodules", "scripts/*bridge*", "scripts/prepare-*", ".github/workflows/build.yml"]
   pull_request:
-    paths: ["android/**", "ios/**", ".github/workflows/build.yml"]
+    paths: ["android/**", "ios/**", "third_party/**", ".gitmodules", "scripts/*bridge*", "scripts/prepare-*", ".github/workflows/build.yml"]
   workflow_dispatch:
+    inputs:
+      api_url:
+        description: HTTPS-адрес развёрнутого API (можно оставить пустым)
+        required: false
+        default: ""
 
 permissions:
   contents: read
+env:
+  ABYSSCORE_API_URL: ${{ inputs.api_url || vars.ABYSSCORE_API_URL }}
 
 concurrency:
   group: build-${{ github.ref }}
@@ -19,9 +26,15 @@ jobs:
   android:
     name: Android — APK и Lint
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+          cache: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -31,13 +44,13 @@ jobs:
           packages: platform-tools
           log-accepted-android-sdk-licenses: false
       - name: Установить Android SDK
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
       - name: Собрать технический каркас и проверить Lint
         working-directory: android
-        run: gradle --no-daemon :app:assembleDebug :app:lintDebug
+        run: gradle --no-daemon -PABYSSCORE_API_URL="$ABYSSCORE_API_URL" :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
       - uses: actions/upload-artifact@v4
         with:
           name: ABYSSCORE-android-debug
@@ -48,9 +61,20 @@ jobs:
   ios:
     name: iOS — сборка для симулятора
     runs-on: macos-15
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+          cache: false
+      - name: Подготовить AmneziaWG для симулятора и устройства
+        run: |
+          bash scripts/prepare-apple.sh
+          bash scripts/build-apple-bridge.sh iphonesimulator
+          bash scripts/build-apple-bridge.sh iphoneos
       - name: Установить XcodeGen
         run: command -v xcodegen || brew install xcodegen
       - name: Сгенерировать Xcode-проект
@@ -67,4 +91,12 @@ jobs:
           -destination 'generic/platform=iOS Simulator'
           -derivedDataPath build
           CODE_SIGNING_ALLOWED=NO
+          ABYSSCORE_API_URL="$ABYSSCORE_API_URL"
           build
+      - name: Проверить расширение VPN для iPhone без подписи
+        working-directory: ios
+        run: >-
+          xcodebuild -project ABYSSCORE.xcodeproj -scheme ABYSSCORE
+          -configuration Debug -sdk iphoneos -destination 'generic/platform=iOS'
+          -derivedDataPath build-device CODE_SIGNING_ALLOWED=NO
+          ABYSSCORE_API_URL="$ABYSSCORE_API_URL" build

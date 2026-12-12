@@ -115,6 +115,9 @@ class AuthForm(
             setPadding(0, dp(8f), 0, dp(12f))
         }
         form.addView(message)
+        if (BuildConfig.DEBUG) form.addView(action("Проверить VPN") {
+            activity.startActivity(android.content.Intent(activity, VpnDiagnosticsActivity::class.java))
+        })
         if (session != null) {
             form.addView(text("Здравствуйте, ${session!!.username}", 20f, true))
             form.addView(text("Вы вошли в аккаунт", 16f))

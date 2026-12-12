@@ -1,0 +1,16 @@
+name: Проверка адреса API
+on:
+  push:
+    branches: [main]
+    paths: ["scripts/server-preflight.py", ".github/workflows/server-preflight.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  address:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Проверить служебный адрес Fornex без доступа к серверу
+        run: python3 scripts/server-preflight.py --host 412995.fornex.cloud --expected-ip 89.127.210.211

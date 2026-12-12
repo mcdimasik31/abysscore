@@ -3,6 +3,7 @@ import SwiftUI
 struct RegistrationView: View {
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage("appearance") private var appearance = "system"
+    @State private var showVpn = false
     @State private var email = ""
     @State private var username = ""
     @State private var password = ""
@@ -32,6 +33,7 @@ struct RegistrationView: View {
         .background(paper).foregroundStyle(ink).buttonStyle(.plain)
         .textInputAutocapitalization(.never).autocorrectionDisabled()
         .onDisappear { action?.cancel() }
+        .sheet(isPresented: $showVpn) { VpnDiagnosticsView() }
     }
     private var header: some View {
         VStack(spacing: 0) {
@@ -54,6 +56,9 @@ struct RegistrationView: View {
     }
     private var form: some View {
         VStack(spacing: 0) {
+            #if DEBUG
+            Button("Проверить VPN") { showVpn = true }.frame(minHeight: 48)
+            #endif
             if !notice.isEmpty {
                 Text(notice).font(.system(size: 14))
                     .multilineTextAlignment(.center).padding(.bottom, 12)
