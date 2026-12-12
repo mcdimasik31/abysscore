@@ -1,5 +1,4 @@
 BEGIN;
-CREATE SCHEMA IF NOT EXISTS abysscore;
 SET LOCAL search_path TO abysscore;
 CREATE TABLE IF NOT EXISTS users (
   id uuid PRIMARY KEY,

@@ -53,4 +53,6 @@ jobs:
           API_DOMAIN: ci.example.invalid
           POSTGRES_ADMIN_PASSWORD: compose-ci-admin-password-only
           POSTGRES_APP_PASSWORD: compose-ci-app-password-only
-        run: docker compose -f backend/deploy/compose.yml down -v
+        run: |
+          docker compose -f backend/deploy/compose.yml logs --no-color db api
+          docker compose -f backend/deploy/compose.yml down -v

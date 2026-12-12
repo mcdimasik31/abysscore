@@ -10,6 +10,7 @@ test('PostgreSQL: ограничения, гонки регистрации, с�
     const pool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL,
       options: '-c search_path=abysscore,public', max: 5 });
     t.after(() => pool.end());
+    await pool.query('CREATE SCHEMA IF NOT EXISTS abysscore');
     await pool.query(await readFile(new URL('../migrations/001_auth.sql', import.meta.url), 'utf8'));
     await pool.query('TRUNCATE sessions, users, auth_limits');
     const store = new PostgresStore(pool);

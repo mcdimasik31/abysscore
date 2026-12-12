@@ -3,7 +3,9 @@ name: Сборка Android и iOS
 on:
   push:
     branches: [main]
+    paths: ["android/**", "ios/**", ".github/workflows/build.yml"]
   pull_request:
+    paths: ["android/**", "ios/**", ".github/workflows/build.yml"]
   workflow_dispatch:
 
 permissions:

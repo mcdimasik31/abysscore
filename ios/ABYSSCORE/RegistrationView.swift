@@ -22,65 +22,78 @@ struct RegistrationView: View {
         GeometryReader { geometry in
             ScrollView {
                 VStack(spacing: 0) {
-                    HStack {
-                        Spacer()
-                        Button { appearance = dark ? "light" : "dark" } label: {
-                            Image(systemName: dark ? "sun.max.fill" : "moon.fill")
-                                .font(.system(size: 28)).frame(width: 48, height: 48)
-                        }
-                        .accessibilityLabel(dark ? "Включить светлую тему" : "Включить тёмную тему")
-                        .disabled(busy)
-                    }.padding(.horizontal, 16)
-                    Color.clear.frame(height: 30)
-                    LogoMark(color: ink).frame(width: 110, height: 85)
-                    Text(session != nil ? "ABYSSCORE" : login ? "ВХОД" : "РЕГИСТРАЦИЯ")
-                        .font(.system(size: 26, weight: .bold)).frame(height: 64)
-                        .accessibilityAddTraits(.isHeader)
-                    Color.clear.frame(height: 24)
-                    VStack(spacing: 0) {
-                        if !notice.isEmpty {
-                            Text(notice).font(.system(size: 14))
-                                .multilineTextAlignment(.center).padding(.bottom, 12)
-                        }
-                        if let session = session {
-                            Text("Здравствуйте, \(session.user.username)").font(.title3.bold())
-                            Text("Вы вошли в аккаунт").padding(.top, 8)
-                            submitButton("Выйти") { logout() }.padding(.top, 24)
-                        } else {
-                            if !login {
-                                fieldLabel("Укажите email", symbol: "envelope.fill")
-                                TextField("Укажите почту", text: $email)
-                                    .keyboardType(.emailAddress).textContentType(.emailAddress)
-                                    .focused($focus, equals: .email).submitLabel(.next)
-                                    .onSubmit { focus = .username }
-                                    .modifier(AuthFieldStyle(paper: fieldColor, ink: ink))
-                            }
-                            fieldLabel(login ? "Email или логин" : "Придумайте логин", symbol: "person.fill")
-                            TextField(login ? "Укажите email или логин" : "Укажите желаемый логин", text: $username)
-                                .textContentType(.username).focused($focus, equals: .username)
-                                .submitLabel(.next).onSubmit { focus = .password }
-                                .modifier(AuthFieldStyle(paper: fieldColor, ink: ink))
-                            fieldLabel(login ? "Введите пароль" : "Придумайте пароль", symbol: "lock.fill")
-                            SecureField(login ? "Укажите пароль" : "Укажите пароль от 8 символов", text: $password)
-                                .textContentType(login ? .password : .newPassword)
-                                .focused($focus, equals: .password).submitLabel(.go)
-                                .onSubmit { submit() }
-                                .modifier(AuthFieldStyle(paper: fieldColor, ink: ink))
-                            Button(login ? "Создать аккаунт" : "Уже есть аккаунт?") {
-                                login.toggle(); password = ""; notice = ""; focus = nil
-                            }.font(.system(size: 15)).frame(minHeight: 48)
-                            submitButton(busy ? "Подождите…" : login ? "Войти" : "Создать") { submit() }
-                                .padding(.top, 16)
-                        }
-                    }
-                    .frame(width: min(380, max(240, geometry.size.width * 0.67)))
-                    .disabled(busy).padding(.bottom, 32)
+                    header
+                    form
+                        .frame(width: min(380, max(240, geometry.size.width * 0.67)))
+                        .disabled(busy).padding(.bottom, 32)
                 }.padding(.top, 12)
             }.scrollDismissesKeyboard(.interactively)
         }
         .background(paper).foregroundStyle(ink).buttonStyle(.plain)
         .textInputAutocapitalization(.never).autocorrectionDisabled()
         .onDisappear { action?.cancel() }
+    }
+    private var header: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Spacer()
+                Button { appearance = dark ? "light" : "dark" } label: {
+                    Image(systemName: dark ? "sun.max.fill" : "moon.fill")
+                        .font(.system(size: 28)).frame(width: 48, height: 48)
+                }
+                .accessibilityLabel(dark ? "Включить светлую тему" : "Включить тёмную тему")
+                .disabled(busy)
+            }.padding(.horizontal, 16)
+            Color.clear.frame(height: 30)
+            LogoMark(color: ink).frame(width: 110, height: 85)
+            Text(session != nil ? "ABYSSCORE" : login ? "ВХОД" : "РЕГИСТРАЦИЯ")
+                .font(.system(size: 26, weight: .bold)).frame(height: 64)
+                .accessibilityAddTraits(.isHeader)
+            Color.clear.frame(height: 24)
+        }
+    }
+    private var form: some View {
+        VStack(spacing: 0) {
+            if !notice.isEmpty {
+                Text(notice).font(.system(size: 14))
+                    .multilineTextAlignment(.center).padding(.bottom, 12)
+            }
+            if let current = session {
+                Text("Здравствуйте, \(current.user.username)").font(.title3.bold())
+                Text("Вы вошли в аккаунт").padding(.top, 8)
+                submitButton("Выйти") { logout() }.padding(.top, 24)
+            } else {
+                inputFields
+            }
+        }
+    }
+    private var inputFields: some View {
+        VStack(spacing: 0) {
+            if !login {
+                fieldLabel("Укажите email", symbol: "envelope.fill")
+                TextField("Укажите почту", text: $email)
+                    .keyboardType(.emailAddress).textContentType(.emailAddress)
+                    .focused($focus, equals: .email).submitLabel(.next)
+                    .onSubmit { focus = .username }
+                    .modifier(AuthFieldStyle(paper: fieldColor, ink: ink))
+            }
+            fieldLabel(login ? "Email или логин" : "Придумайте логин", symbol: "person.fill")
+            TextField(login ? "Укажите email или логин" : "Укажите желаемый логин", text: $username)
+                .textContentType(.username).focused($focus, equals: .username)
+                .submitLabel(.next).onSubmit { focus = .password }
+                .modifier(AuthFieldStyle(paper: fieldColor, ink: ink))
+            fieldLabel(login ? "Введите пароль" : "Придумайте пароль", symbol: "lock.fill")
+            SecureField(login ? "Укажите пароль" : "Укажите пароль от 8 символов", text: $password)
+                .textContentType(login ? .password : .newPassword)
+                .focused($focus, equals: .password).submitLabel(.go)
+                .onSubmit { submit() }
+                .modifier(AuthFieldStyle(paper: fieldColor, ink: ink))
+            Button(login ? "Создать аккаунт" : "Уже есть аккаунт?") {
+                login.toggle(); password = ""; notice = ""; focus = nil
+            }.font(.system(size: 15)).frame(minHeight: 48)
+            submitButton(busy ? "Подождите…" : login ? "Войти" : "Создать") { submit() }
+                .padding(.top, 16)
+        }
     }
     private func fieldLabel(_ title: String, symbol: String) -> some View {
         HStack(spacing: 14) {
