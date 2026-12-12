@@ -23,6 +23,7 @@ for arch in $archs; do
   export CGO_LDFLAGS="$CGO_CFLAGS"
   go build -trimpath -buildvcs=false -buildmode=c-archive -ldflags=-w \
     -o "$dest/libwg-go-$arch.a" api-apple.go
+  rm -f -- "$dest/libwg-go-$arch.h"
   libs+=("$dest/libwg-go-$arch.a")
 done
 xcrun lipo -create "${libs[@]}" -output "$dest/libwg-go.a"

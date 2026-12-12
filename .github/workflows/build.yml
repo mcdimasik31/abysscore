@@ -51,6 +51,15 @@ jobs:
       - name: Собрать технический каркас и проверить Lint
         working-directory: android
         run: gradle --no-daemon -PABYSSCORE_API_URL="$ABYSSCORE_API_URL" :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+      - name: Проверить состав APK
+        run: |
+          python3 - <<'PYAPK'
+          import glob,zipfile
+          with zipfile.ZipFile(glob.glob('android/app/build/outputs/apk/debug/*.apk')[0]) as apk:
+              for abi in ('arm64-v8a','armeabi-v7a','x86_64'):
+                  assert 'lib/'+abi+'/libwg-go.so' in apk.namelist(), abi
+              assert 'assets/THIRD_PARTY_NOTICES.txt' in apk.namelist()
+          PYAPK
       - uses: actions/upload-artifact@v4
         with:
           name: ABYSSCORE-android-debug
@@ -100,3 +109,5 @@ jobs:
           -configuration Debug -sdk iphoneos -destination 'generic/platform=iOS'
           -derivedDataPath build-device CODE_SIGNING_ALLOWED=NO
           ABYSSCORE_API_URL="$ABYSSCORE_API_URL" build
+      - name: Проверить встраивание Packet Tunnel
+        run: test -f ios/build-device/Build/Products/Debug-iphoneos/ABYSSCORE.app/PlugIns/PacketTunnel.appex/PacketTunnel

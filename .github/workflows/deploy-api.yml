@@ -1,0 +1,93 @@
+name: Развернуть API на VPS
+on:
+  workflow_dispatch:
+    inputs:
+      credentials_rotated:
+        description: Опубликованный пароль VPS заменён, используется новый отдельный SSH-ключ
+        type: boolean
+        required: true
+        default: false
+      mode:
+        description: Только проверка сервера или развёртывание
+        type: choice
+        options: [check, deploy]
+        default: check
+      host:
+        description: IPv4 вашего VPS
+        required: true
+        default: "89.127.210.211"
+      domain:
+        description: HTTPS-имя API
+        required: true
+        default: "412995.fornex.cloud"
+      user:
+        description: SSH-пользователь установки
+        required: true
+        default: root
+      port:
+        description: SSH-порт
+        required: true
+        default: "22"
+permissions:
+  contents: read
+concurrency:
+  group: production-api
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ROTATED: ${{ inputs.credentials_rotated }}
+      DEPLOY_MODE: ${{ inputs.mode }}
+      SSH_HOST: ${{ inputs.host }}
+      SSH_USER: ${{ inputs.user }}
+      SSH_PORT: ${{ inputs.port }}
+      API_DOMAIN: ${{ inputs.domain }}
+      DEPLOY_SSH_KEY: ${{ secrets.ABYSSCORE_SSH_PRIVATE_KEY }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.ABYSSCORE_SSH_KNOWN_HOSTS }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Проверить параметры и наличие нового SSH-доступа
+        run: |
+          test "$ROTATED" = true || { echo "Сначала замените опубликованный пароль VPS."; exit 1; }
+          test -n "$DEPLOY_SSH_KEY" && test -n "$DEPLOY_KNOWN_HOSTS" || { echo "Добавьте SSH-ключ и проверенный known_hosts в Secrets."; exit 1; }
+          python3 - <<'PY'
+          import importlib.util, ipaddress, os, re
+          assert ipaddress.ip_address(os.environ['SSH_HOST']).version == 4
+          assert re.fullmatch(r'[a-z_][a-z0-9_-]*', os.environ['SSH_USER'])
+          assert os.environ['DEPLOY_MODE'] in ('check', 'deploy')
+          assert os.environ['SSH_PORT'].isdigit() and 1 <= int(os.environ['SSH_PORT']) <= 65535
+          spec = importlib.util.spec_from_file_location('deploy', 'scripts/deploy-server.py')
+          module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+          module.valid_domain(os.environ['API_DOMAIN'])
+          PY
+      - name: Загрузить выпуск и выполнить проверку/установку
+        run: |
+          set -euo pipefail
+          umask 077
+          identity=$(mktemp "$RUNNER_TEMP/abysscore-key.XXXXXX")
+          known_hosts=$(mktemp "$RUNNER_TEMP/abysscore-hosts.XXXXXX")
+          archive=$(mktemp "$RUNNER_TEMP/abysscore-release.XXXXXX")
+          trap 'rm -f -- "$identity" "$known_hosts" "$archive"' EXIT
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$identity"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$known_hosts"
+          ssh-keygen -y -P '' -f "$identity" > /dev/null
+          options=(-i "$identity" -o "UserKnownHostsFile=$known_hosts" -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=20)
+          target="$SSH_USER@$SSH_HOST"
+          release_dir="/opt/abysscore/releases/$GITHUB_SHA"
+          tar --exclude='backend/node_modules' --exclude='backend/deploy/.env' -czf "$archive" backend scripts/deploy-server.py scripts/server-preflight.py
+          printf -v remote_command 'install -d -m750 %q' "$release_dir"
+          ssh "${options[@]}" -p "$SSH_PORT" "$target" "$remote_command"
+          scp "${options[@]}" -P "$SSH_PORT" "$archive" "$target:$release_dir/release.tgz"
+          printf -v remote_command 'tar --no-same-owner -xzf %q -C %q' "$release_dir/release.tgz" "$release_dir"
+          ssh "${options[@]}" -p "$SSH_PORT" "$target" "$remote_command"
+          args=(python3 "$release_dir/scripts/deploy-server.py" --domain "$API_DOMAIN" --expected-ip "$SSH_HOST" --release "$GITHUB_SHA")
+          if [[ "$DEPLOY_MODE" == check ]]; then args+=(--check-only); fi
+          printf -v remote_command '%q ' "${args[@]}"
+          ssh "${options[@]}" -p "$SSH_PORT" "$target" "$remote_command"
+          if [[ "$DEPLOY_MODE" == deploy ]]; then
+            printf 'API проверен: https://%s\nЗапустите мобильную сборку с этим значением api_url.\n' "$API_DOMAIN" >> "$GITHUB_STEP_SUMMARY"
+          fi

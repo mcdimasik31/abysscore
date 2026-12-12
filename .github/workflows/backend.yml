@@ -2,9 +2,9 @@ name: Проверка API и базы данных
 on:
   push:
     branches: [main]
-    paths: ["backend/**", ".github/workflows/backend.yml"]
+    paths: ["backend/**", "scripts/deploy-server.py", "scripts/test-deploy.py", ".github/workflows/backend.yml"]
   pull_request:
-    paths: ["backend/**", ".github/workflows/backend.yml"]
+    paths: ["backend/**", "scripts/deploy-server.py", "scripts/test-deploy.py", ".github/workflows/backend.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,6 +27,8 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v4
+      - name: Проверить сохранность параметров при повторном развёртывании
+        run: python3 scripts/test-deploy.py
       - uses: actions/setup-node@v4
         with:
           node-version: "24"

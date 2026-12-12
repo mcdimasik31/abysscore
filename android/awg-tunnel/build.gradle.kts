@@ -5,6 +5,8 @@ val nativeOutput = layout.buildDirectory.dir("generated/jniLibs")
 val buildBridge by tasks.registering(Exec::class) {
     inputs.dir(upstream.resolve("tools/libwg-go"))
     inputs.file(rootProject.file("../scripts/build-android-bridge.sh"))
+    inputs.file(rootProject.file("../scripts/prepare-go.sh"))
+    inputs.file(rootProject.file("../scripts/collect-vpn-licenses.py"))
     outputs.dir(nativeOutput)
     commandLine("bash", rootProject.file("../scripts/build-android-bridge.sh"), nativeOutput.get().asFile)
 }
