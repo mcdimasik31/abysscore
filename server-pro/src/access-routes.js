@@ -66,6 +66,7 @@ export function registerAccessRoutes(app,pool,{authenticate,passwordWork,factor,
    if(prior){
     const current=await activeDevice(db,deviceToken);
     if(prior.account_id!==owner.id||!current||(prior.recipient_account_id!==null&&prior.recipient_account_id!==owner.id)||(parsed.version===1&&prior.recipient_account_id!==null)){await db.query('ROLLBACK');return err(reply,409,'device_conflict');}
+    if(parsed.version===2&&prior.recipient_account_id===null)await db.query('UPDATE vpn_access_devices SET recipient_account_id=$2 WHERE id=$1',[prior.id,owner.id]);
     await db.query('COMMIT');return {deviceId:prior.id,planCode:e.plan_code};
    }
    const {rows:[count]}=await db.query('SELECT count(*)::int AS n FROM vpn_access_devices WHERE account_id=$1',[owner.id]);

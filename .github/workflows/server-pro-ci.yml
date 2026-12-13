@@ -59,7 +59,7 @@ jobs:
               if len(values) != 1:
                   raise SystemExit('Missing or ambiguous TAP summary: ' + name)
               return int(values[0])
-          assert count('tests') >= 90
+          assert count('tests') >= 91
           assert count('pass') == count('tests')
           assert count('fail') == count('skipped') == count('cancelled') == 0
           PYTEST

@@ -20,7 +20,7 @@ async function liveSession(db,request){
  return rowCount>0;
 }
 async function entitlement(db,id){
- const {rows:[e]}=await db.query('SELECT plan_code,expires_at,effective_limit FROM vpn_entitlements WHERE account_id=$1',[id]);
+ const {rows:[e]}=await db.query('SELECT plan_code,expires_at,effective_limit FROM vpn_entitlements WHERE account_id=$1 AND (expires_at IS NULL OR expires_at>clock_timestamp())',[id]);
  return e&&paid.includes(e.plan_code)&&e.effective_limit>0?e:null;
 }
 async function seats(db,id){
@@ -49,7 +49,7 @@ export function registerInvitationRoutes(app,pool,{authenticate,activationBudget
   await db.query('UPDATE vpn_device_invitations SET revoked_at=now() WHERE owner_account_id=$1 AND consumed_at IS NULL AND revoked_at IS NULL',[owner]);
   for(let i=0;i<5;i++){
    const key=newAccessKey();
-   const {rows:[invite]}=await db.query("INSERT INTO vpn_device_invitations(id,owner_account_id,key_hash,expires_at) VALUES($1,$2,$3,LEAST(now()+interval '24 hours',COALESCE($4::timestamptz,now()+interval '24 hours'))) ON CONFLICT(key_hash) DO NOTHING RETURNING id,expires_at",[randomUUID(),owner,inviteHash(key),e.expires_at]);
+   const {rows:[invite]}=await db.query("INSERT INTO vpn_device_invitations(id,owner_account_id,key_hash,expires_at) VALUES($1,$2,$3,LEAST(clock_timestamp()+interval '24 hours',COALESCE($4::timestamptz,clock_timestamp()+interval '24 hours'))) ON CONFLICT(key_hash) DO NOTHING RETURNING id,expires_at",[randomUUID(),owner,inviteHash(key),e.expires_at]);
    if(invite)return {status:201,body:{id:invite.id,key,expiresAt:invite.expires_at}};
   }
   return fail(503,'try_again');
@@ -71,7 +71,7 @@ export function registerInvitationRoutes(app,pool,{authenticate,activationBudget
    const owner=initial.owner_account_id;
    // Both account rows are locked in UUID order, before locking the invitation or session.
    if(!await lockAccounts(db,[owner,recipient])||!await liveSession(db,request))return fail(409,'invitation_unavailable');
-   const {rows:[invite]}=await db.query('SELECT id FROM vpn_device_invitations WHERE id=$1 AND key_hash=$2 AND consumed_at IS NULL AND revoked_at IS NULL AND expires_at>now() FOR UPDATE',[initial.id,hash]);
+   const {rows:[invite]}=await db.query('SELECT id FROM vpn_device_invitations WHERE id=$1 AND key_hash=$2 AND consumed_at IS NULL AND revoked_at IS NULL AND expires_at>clock_timestamp() FOR UPDATE',[initial.id,hash]);
    const e=await entitlement(db,owner);
    if(!invite||!e)return fail(409,'invitation_unavailable');
    if(await seats(db,owner)>=e.effective_limit)return fail(409,'device_limit');
