@@ -3,7 +3,7 @@ import { ApiError, digest } from './security.mjs';
 
 export async function subscriptionRoute({ req, route, send, session, readJson, store, trustProxy }) {
   if (req.method === 'GET' && route === '/v1/plans') {
-    send(200, { plans: PLANS, lifetime: { adminOnly: true, purchasable: false } }); return true;
+    send(200, { plans: PLANS, lifetime: { issuedByAdminOnly: true, purchasable: false } }); return true;
   }
   if (!/^\/v1\/(?:subscriptions(?:\/|$)|device-invites\/redeem$|devices\/[^/]+\/access$|admin\/subscriptions(?:\/|$))/.test(route))
     return false;

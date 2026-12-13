@@ -36,14 +36,13 @@ export class SubscriptionStore {
   }
   async locked(client, id, ownerId = null, active = true) {
     const { rows } = await client.query(
-      `SELECT s.*,k.suffix AS key_suffix,u.active AS owner_active,
-       EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=s.owner_user_id AND r.role='admin') AS owner_admin
+      `SELECT s.*,k.suffix AS key_suffix,u.active AS owner_active
        FROM subscriptions s JOIN users u ON u.id=s.owner_user_id JOIN access_keys k ON k.key_hash=s.key_hash
        WHERE s.id=$1 FOR UPDATE OF s`, [uuid(id)]);
     const s = rows[0];
     if (!s || (ownerId && s.owner_user_id !== ownerId)) throw new ApiError(404, 'Подписка не найдена.');
     const now = (await client.query('SELECT clock_timestamp() AS now')).rows[0].now;
-    if (active && (s.revoked_at || !s.owner_active || (s.lifetime ? !s.owner_admin : s.expires_at <= now))) throw unavailable();
+    if (active && (s.revoked_at || !s.owner_active || (!s.lifetime && s.expires_at <= now))) throw unavailable();
     return s;
   }
   async seat(client, s, userId, device, inviteId = null) {
@@ -79,10 +78,8 @@ export class SubscriptionStore {
       await this.requireAdmin(client, actorId);
       const prior = await this.replay(client, requestId, hash); if (prior) return prior;
       const owner = (await client.query(
-        `SELECT u.id,EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=u.id AND r.role='admin') AS admin
-         FROM users u WHERE u.id=$1 AND u.active FOR SHARE OF u`, [ownerId])).rows[0];
+        `SELECT u.id FROM users u WHERE u.id=$1 AND u.active FOR SHARE OF u`, [ownerId])).rows[0];
       if (!owner) throw new ApiError(404, 'Аккаунт владельца не найден.');
-      if (lifetime && !owner.admin) throw new ApiError(403, 'Бессрочная подписка доступна только администраторам.');
       const code = await this.code(client, 'subscription'), id = randomUUID();
       const s = (await client.query(
         `INSERT INTO subscriptions(id,owner_user_id,plan,device_limit,key_hash,lifetime,expires_at)
@@ -205,14 +202,13 @@ export class SubscriptionStore {
     const result = await this.pool.query(
       `SELECT d.id,d.revoked_at,s.revoked_at AS subscription_revoked,s.expires_at,s.lifetime,
        owner.active AS owner_active,
-       EXISTS(SELECT 1 FROM user_roles r WHERE r.user_id=owner.id AND r.role='admin') AS owner_admin,
        EXISTS(SELECT 1 FROM vpn_access_outbox o WHERE o.device_id=d.id AND o.operation='provision' AND o.applied_at IS NOT NULL) AS provisioned,
        clock_timestamp() AS db_now FROM subscription_devices d JOIN subscriptions s ON s.id=d.subscription_id
        JOIN users owner ON owner.id=s.owner_user_id WHERE d.id=$1 AND d.user_id=$2`, [deviceId,userId]);
     const row = result.rows[0];
     if (!row) throw new ApiError(404, 'Устройство не найдено.');
     const entitled = !row.revoked_at && !row.subscription_revoked && row.owner_active &&
-      (row.lifetime ? row.owner_admin : row.expires_at > row.db_now);
+      (row.lifetime || row.expires_at > row.db_now);
     return { deviceId, entitled, vpnReady: entitled && row.provisioned, expiresAt: row.expires_at };
   }
   async expireSubscriptions() {
@@ -220,8 +216,7 @@ export class SubscriptionStore {
       const { rows } = await client.query(
         `SELECT s.id FROM subscriptions s JOIN users u ON u.id=s.owner_user_id
          WHERE s.expiry_queued_at IS NULL AND (s.revoked_at IS NOT NULL OR NOT u.active OR
-         (NOT s.lifetime AND s.expires_at<=clock_timestamp()) OR (s.lifetime AND NOT EXISTS
-         (SELECT 1 FROM user_roles r WHERE r.user_id=s.owner_user_id AND r.role='admin')))
+         (NOT s.lifetime AND s.expires_at<=clock_timestamp()))
          ORDER BY s.id LIMIT 100 FOR UPDATE OF s SKIP LOCKED`);
       for (const { id } of rows) {
         await client.query(`INSERT INTO vpn_access_outbox(device_id,operation)

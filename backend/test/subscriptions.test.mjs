@@ -137,15 +137,58 @@ test('Подписки: настоящий HTTP API и PostgreSQL, права, �
     assert.equal((await request('guest','POST','/v1/device-invites/redeem',{key:invitation.key,device:device()})).status,409);
   });
 
-  await t.test('Бессрочная подписка выдаётся администратору и закрывается при снятии роли',async()=>{
-    assert.equal((await request('admin','POST','/v1/admin/subscriptions',grantBody('FAMILY','owner',{lifetime:true,durationDays:null}))).status,403);
-    const s=await grant('FAMILY','admin',{lifetime:true,durationDays:null});
-    assert.equal(s.subscription.expiresAt,null);
-    assert.equal((await request('admin','GET','/v1/devices/'+s.device.id+'/access')).body.entitled,true);
+  await t.test('Только администратор выдаёт бессрочные STANDART и FAMILY любому активному аккаунту',async()=>{
+    const catalogue=await request(null,'GET','/v1/plans');
+    assert.deepEqual(catalogue.body.lifetime,{issuedByAdminOnly:true,purchasable:false});
+    for(const plan of ['STANDART','FAMILY']) {
+      const body=grantBody(plan,'owner',{lifetime:true,durationDays:null});
+      assert.equal((await request('owner','POST','/v1/admin/subscriptions',body)).status,403);
+      const issued=await request('admin','POST','/v1/admin/subscriptions',body);
+      assert.equal(issued.status,201);
+      const s=issued.body;
+      assert.equal(s.subscription.ownerId,identities.owner.user.id);
+      assert.equal(s.subscription.lifetime,true);
+      assert.equal(s.subscription.expiresAt,null);
+      assert.equal(s.subscription.deviceLimit,plan==='STANDART'?5:10);
+      assert.equal((await request('owner','GET','/v1/devices/'+s.device.id+'/access')).body.entitled,true);
+      const invitation=await invite(s.subscription.id);
+      assert.equal((await request(null,'POST','/v1/device-invites/redeem',{key:invitation.key,device:device()})).status,401);
+      const joined=await request('guest','POST','/v1/device-invites/redeem',{
+        key:invitation.key,userId:identities.owner.user.id,
+        device:{...device(),userId:identities.admin.user.id}});
+      assert.equal(joined.status,201);
+      assert.equal(joined.body.device.userId,identities.guest.user.id);
+      assert.equal((await request('guest','GET','/v1/devices/'+joined.body.device.id+'/access')).body.entitled,true);
+    }
+  });
+
+  await t.test('Снятие роли у получателя или выдавшего администратора не отменяет бессрочную подписку',async()=>{
+    const regular=await grant('FAMILY','owner',{lifetime:true,durationDays:null});
+    const formerAdmin=await grant('STANDART','admin',{lifetime:true,durationDays:null});
     await pool.query('DELETE FROM user_roles WHERE user_id=$1',[identities.admin.user.id]);
-    assert.equal((await request('admin','GET','/v1/devices/'+s.device.id+'/access')).body.entitled,false);
-    await store.expireSubscriptions();
-    await pool.query("INSERT INTO user_roles VALUES($1,'admin')",[identities.admin.user.id]);
+    try {
+      assert.equal((await request('owner','GET','/v1/devices/'+regular.device.id+'/access')).body.entitled,true);
+      assert.equal((await request('admin','GET','/v1/devices/'+formerAdmin.device.id+'/access')).body.entitled,true);
+      assert.equal(await store.expireSubscriptions(),0);
+      assert.equal((await request('admin','POST','/v1/admin/subscriptions',grantBody('STANDART','owner',{lifetime:true,durationDays:null}))).status,403);
+      assert.equal((await request('admin','POST','/v1/subscriptions/'+formerAdmin.subscription.id+'/invites',{})).status,201);
+    } finally {
+      await pool.query("INSERT INTO user_roles VALUES($1,'admin') ON CONFLICT DO NOTHING",[identities.admin.user.id]);
+    }
+  });
+
+  await t.test('Блокировка владельца по-прежнему закрывает бессрочную подписку и ставит отзыв устройств в очередь',async()=>{
+    const s=await grant('FAMILY','owner',{lifetime:true,durationDays:null});
+    const invitation=await invite(s.subscription.id);
+    await pool.query('UPDATE users SET active=false WHERE id=$1',[identities.owner.user.id]);
+    try {
+      assert.equal((await store.deviceAccess(identities.owner.user.id,s.device.id)).entitled,false);
+      assert.equal((await request('guest','POST','/v1/device-invites/redeem',{key:invitation.key,device:device()})).status,409);
+      assert.ok(await store.expireSubscriptions()>=1);
+      assert.equal((await pool.query("SELECT * FROM vpn_access_outbox WHERE device_id=$1 AND operation='revoke'",[s.device.id])).rowCount,1);
+    } finally {
+      await pool.query('UPDATE users SET active=true WHERE id=$1',[identities.owner.user.id]);
+    }
   });
 
   await t.test('Выдача и продление повторяются безопасно; цена берётся с сервера, остаток дней сохраняется',async()=>{
