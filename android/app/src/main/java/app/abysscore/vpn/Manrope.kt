@@ -3,7 +3,6 @@ package app.abysscore.vpn
 import android.content.Context
 import android.graphics.Paint
 import android.graphics.Typeface
-import android.view.Gravity
 import android.widget.TextView
 
 /** Bundled Manrope; no download, no synthesized weights. */

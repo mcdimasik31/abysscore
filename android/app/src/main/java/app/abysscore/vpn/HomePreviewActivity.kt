@@ -15,7 +15,11 @@ class HomePreviewActivity:Activity() {
     override fun onCreate(state:Bundle?) {
         super.onCreate(state)
         check(BuildConfig.DEBUG)
-        if(intent.getStringExtra("scenario")=="email")showEmail()
+        val scenario=intent.getStringExtra("scenario")
+        if(scenario=="email")showEmail()
+        else if(scenario=="registration" || scenario=="login") {
+            setContentView(AuthForm(this,authWorker,intent.getBooleanExtra("dark",false),{},initialLogin=scenario=="login"))
+        }
         else if(intent.hasExtra("scenario"))show(intent.getStringExtra("scenario")=="active",intent.getBooleanExtra("dark",false))
         else gallery()
         hideBars()
@@ -29,10 +33,10 @@ class HomePreviewActivity:Activity() {
     private fun gallery() {
         home?.dispose();home=null
         val column=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER;setBackgroundColor(android.graphics.Color.WHITE) }
-        column.addView(TextView(this).apply { text="Предпросмотр главной";textSize=24f;setTextColor(android.graphics.Color.BLACK) })
+        column.addView(TextView(this).apply { text="Предпросмотр главной";textSize=24f;Manrope.apply(this,700);gravity=Gravity.CENTER;setTextColor(android.graphics.Color.BLACK) })
         for(active in listOf(true,false))for(dark in listOf(false,true))column.addView(Button(this).apply {
             text=(if(active)"С подпиской" else "Без подписки")+" · "+if(dark)"Тёмная" else "Светлая"
-            isAllCaps=false;setOnClickListener { show(active,dark) }
+            isAllCaps=false;Manrope.apply(this,600);gravity=Gravity.CENTER;setOnClickListener { show(active,dark) }
         })
         setContentView(column)
     }

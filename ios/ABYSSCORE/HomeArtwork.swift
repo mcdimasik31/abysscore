@@ -45,25 +45,25 @@ struct HomeArtwork: View {
                     }.frame(width:528*sx,height:528*sx)
                 }.position(x:576*sx,y:512*sy)
                     .accessibilityLabel(powerLabel=="Включить" ? "Включить VPN":"Отключить VPN")
-                Text(powerLabel).font(.manrope(size:76*sx,weight:.bold)).position(x:576*sx,y:890*sy)
+                Text(powerLabel).font(.manropeFixed(size:76*sx,weight:.bold)).position(x:576*sx,y:890*sy)
                 subscriptionLines(sx:sx,sy:sy)
                 location(sx:sx,sy:sy)
                 bottom(sx:sx,sy:sy,height:geo.size.height)
                 if preview {
-                    Text("Предпросмотр").font(.manrope(size:28*sx)).foregroundStyle(.gray).position(x:576*sx,y:42*sy)
+                    Text("Предпросмотр").font(.manropeFixed(size:28*sx)).foregroundStyle(.gray).position(x:576*sx,y:42*sy)
                 }
             }.foregroundStyle(ink).buttonStyle(.plain)
         }
     }
     private func subscriptionLines(sx:CGFloat,sy:CGFloat)->some View {
         Group {
-            (Text("Подписка: ").font(.manrope(size:52*sx))+Text(reply?.subscription?.plan ?? "—").font(.manrope(size:52*sx,weight:.bold))).position(x:576*sx,y:1067*sy)
-            (Text("Срок подписки: ").font(.manrope(size:52*sx))+Text(reply?.remaining ?? "—").font(.manrope(size:52*sx,weight:.bold))).position(x:576*sx,y:1137*sy)
+            (Text("Подписка: ").font(.manropeFixed(size:52*sx))+Text(reply?.subscription?.plan ?? "—").font(.manropeFixed(size:52*sx,weight:.bold))).position(x:576*sx,y:1067*sy)
+            (Text("Срок подписки: ").font(.manropeFixed(size:52*sx))+Text(reply?.remaining ?? "—").font(.manropeFixed(size:52*sx,weight:.bold))).position(x:576*sx,y:1137*sy)
         }
     }
     private func location(sx:CGFloat,sy:CGFloat)->some View {
         Group {
-            Text("Протокол \(reply?.server.protocol ?? "AmneziaWG")").font(.manrope(size:31*sx))
+            Text("Протокол \(reply?.server.protocol ?? "AmneziaWG")").font(.manropeFixed(size:31*sx))
                 .frame(width:600*sx,alignment:.leading).position(x:560*sx,y:1280*sy)
             Button(action:latency) {
                 Image(systemName:"speedometer").font(.system(size:58*sx)).foregroundStyle(latencyColor)
@@ -78,11 +78,11 @@ struct HomeArtwork: View {
                 .overlay(HomeSquircle().stroke(ink,lineWidth:3*sx))
                 .position(x:177*sx,y:1329*sy+55*sx).accessibilityLabel("Флаг Германии")
             HStack {
-                Text(reply?.server.countryName ?? "Германия").font(.manrope(size:52*sx,weight:.bold)).lineLimit(1).minimumScaleFactor(0.7)
+                Text(reply?.server.countryName ?? "Германия").font(.manropeFixed(size:52*sx,weight:.bold)).lineLimit(1).minimumScaleFactor(0.7)
                 Spacer(minLength:0)
                 Text(pingMs.map { "\($0) мс" } ?? "— мс").foregroundStyle(latencyColor)
                     .accessibilityLabel(pingMs.map { "Задержка до VPS по HTTPS: \($0) миллисекунд" } ?? "Задержка не измерена")
-            }.font(.manrope(size:52*sx)).padding(.horizontal,32*sx)
+            }.font(.manropeFixed(size:52*sx)).padding(.horizontal,32*sx)
                 .frame(width:770*sx,height:110*sx)
                 .background(dark ? Color(white:0.2):Color(white:0.85),in:RoundedRectangle(cornerRadius:42*sx))
                 .position(x:645*sx,y:1329*sy+55*sx)
@@ -99,11 +99,11 @@ struct HomeArtwork: View {
                 .accessibilityLabel("Профиль")
             navIcon("gearshape.fill",size:126*sx,x:936*sx,y:1805*sy,primary:false,action:settings)
                 .accessibilityLabel("Настройки")
-            Text("Главная").font(.manrope(size:48*sx)).foregroundStyle(paper).position(x:216*sx,y:1962*sy)
+            Text("Главная").font(.manropeFixed(size:48*sx)).foregroundStyle(paper).position(x:216*sx,y:1962*sy)
                 .onTapGesture { }.accessibilityHidden(true)
-            Text("Профиль").font(.manrope(size:48*sx)).foregroundStyle(paper).position(x:576*sx,y:1962*sy)
+            Text("Профиль").font(.manropeFixed(size:48*sx)).foregroundStyle(paper).position(x:576*sx,y:1962*sy)
                 .onTapGesture(perform:profile).accessibilityHidden(true)
-            Text("Настройки").font(.manrope(size:48*sx)).foregroundStyle(paper).position(x:936*sx,y:1962*sy)
+            Text("Настройки").font(.manropeFixed(size:48*sx)).foregroundStyle(paper).position(x:936*sx,y:1962*sy)
                 .onTapGesture(perform:settings).accessibilityHidden(true)
         }
     }
@@ -128,20 +128,20 @@ struct SubscriptionGate: View {
                 ZStack {
                     HomeSquircle().fill(ink).frame(width:1200,height:1120).position(x:600,y:680)
                     keyBadge.frame(width:240,height:240).position(x:600,y:120).accessibilityHidden(true)
-                    Text("У вас ещё нет\nподписки!").font(.manrope(size:96,weight:.bold))
+                    Text("У вас ещё нет\nподписки!").font(.manropeFixed(size:96,weight:.bold))
                         .lineSpacing(30).multilineTextAlignment(.center).foregroundStyle(paper)
                         .position(x:600,y:470).accessibilityAddTraits(.isHeader)
                     Text("Приобретите подписку чтобы пользоваться\nсервисом VPN от ABYSSCORE")
-                        .font(.manrope(size:47)).lineSpacing(12).multilineTextAlignment(.center)
+                        .font(.manropeFixed(size:47)).lineSpacing(12).multilineTextAlignment(.center)
                         .foregroundStyle(dark ? Color(white:0.45):Color(white:0.67)).position(x:600,y:750)
                     Button(action:buy) {
-                        Text("Купить").font(.manrope(size:62,weight:.bold)).foregroundStyle(ink)
+                        Text("Купить").font(.manropeFixed(size:62,weight:.bold)).foregroundStyle(ink)
                             .frame(width:450,height:153).background(paper,in:HomeSquircle())
                             .frame(width:450,height:200).contentShape(Rectangle())
                     }.position(x:600,y:1006.5).accessibilityLabel("Купить подписку")
                 }.frame(width:1200,height:1240).scaleEffect(width/1200)
                     .frame(width:width,height:width*1240/1200)
-                    .position(x:geo.size.width/2,y:geo.size.height*0.515)
+                    .position(x:geo.size.width/2,y:geo.size.height/2)
             }
         }.accessibilityAddTraits(.isModal).buttonStyle(.plain)
     }

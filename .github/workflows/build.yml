@@ -3,9 +3,9 @@ name: Сборка Android и iOS
 on:
   push:
     branches: [main]
-    paths: ["android/**", "ios/**", "fonts/**", "third_party/**", ".gitmodules", "scripts/*bridge*", "scripts/prepare-*", "scripts/test-mobile-auth.swift", ".github/workflows/build.yml"]
+    paths: ["android/**", "ios/**", "fonts/**", "third_party/**", ".gitmodules", "scripts/*bridge*", "scripts/prepare-*", "scripts/capture-*.py", "scripts/test-mobile-auth.swift", ".github/workflows/build.yml"]
   pull_request:
-    paths: ["android/**", "ios/**", "fonts/**", "third_party/**", ".gitmodules", "scripts/*bridge*", "scripts/prepare-*", ".github/workflows/build.yml"]
+    paths: ["android/**", "ios/**", "fonts/**", "third_party/**", ".gitmodules", "scripts/*bridge*", "scripts/prepare-*", "scripts/capture-*.py", ".github/workflows/build.yml"]
   workflow_dispatch:
     inputs:
       api_url:

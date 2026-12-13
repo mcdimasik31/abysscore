@@ -88,4 +88,17 @@ for dark in (False,True):
     xml=wait_for('Отменить регистрацию')
     tap(xml,'Отменить регистрацию')
     wait_for('РЕГИСТРАЦИЯ')
-print('Home gate, purchase return, six-digit input, verification cancellation and read-only previews: OK')
+for login in (False,True):
+    for dark in (False,True):
+        scenario='login' if login else 'registration'
+        adb('shell','am','force-stop','app.abysscore.vpn')
+        adb('shell','am','start','-n','app.abysscore.vpn/.HomePreviewActivity',
+            '--es','scenario',scenario,'--ez','dark',str(dark).lower())
+        xml=wait_for('АВТОРИЗАЦИЯ' if login else 'РЕГИСТРАЦИЯ')
+        root=ET.fromstring(xml)
+        fields=[n for n in root.iter('node') if n.get('class')=='android.widget.EditText']
+        assert len(fields)==(2 if login else 3),scenario
+        bounds=[list(map(int,re.findall(r'\d+',n.get('bounds')))) for n in fields]
+        assert len({(b[0],b[2]) for b in bounds})==1,(scenario,bounds)
+        capture(scenario+('-dark' if dark else '-light'))
+print('Home gate, aligned auth fields, six-digit input and read-only previews: OK')

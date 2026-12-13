@@ -105,7 +105,7 @@ class HomeView(private val activity: Activity, private val session: AuthReply?, 
         super.onLayout(changed,l,t,r,b)
         val cardWidth=min(width*0.83f,min(dp(500f).toFloat(),height*0.90f*1200/1240))
         val cardHeight=cardWidth*1240/1200
-        val x=(width-cardWidth)/2; val y=height*0.515f-cardHeight/2
+        val x=(width-cardWidth)/2; val y=height/2f-cardHeight/2
         gateArtwork.layout(x.roundToInt(),y.roundToInt(),(x+cardWidth).roundToInt(),(y+cardHeight).roundToInt())
         val tap=RectF(x+cardWidth*375/1200,y+cardHeight*930/1240,
             x+cardWidth*825/1200,y+cardHeight*1083/1240)

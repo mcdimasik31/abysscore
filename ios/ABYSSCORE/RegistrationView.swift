@@ -48,12 +48,16 @@ struct RegistrationView: View {
         .task {
             guard restoring else {return}
             #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("--email-preview") {restoring=false;return}
+            if ProcessInfo.processInfo.arguments.contains("--email-preview") || ProcessInfo.processInfo.arguments.contains("--auth-preview") {restoring=false;return}
             #endif
             session=await AuthApi.restored();restoring=false
         }
         .onAppear {
             #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("--auth-preview") {
+                appearance=ProcessInfo.processInfo.arguments.contains("--dark") ? "dark":"light"
+                login=ProcessInfo.processInfo.arguments.contains("--login")
+            }
             if ProcessInfo.processInfo.arguments.contains("--email-preview") {
                 appearance=ProcessInfo.processInfo.arguments.contains("--dark") ? "dark":"light"
                 previewVerification=true;code="";verificationNotice=""
