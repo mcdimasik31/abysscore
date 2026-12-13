@@ -73,41 +73,47 @@ enum HomeTransport {
               url.user == nil, url.password == nil, url.query == nil, url.fragment == nil else { throw HomeFailure.unavailable }
         return url.appendingPathComponent(path)
     }
-    static func snapshot(base: String, token: String, installation: String) async throws -> HomeReply {
-        let start = ProcessInfo.processInfo.systemUptime
-        var request = URLRequest(url: try endpoint(base,"v1/home"))
-        request.httpMethod = "POST"
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: ["installationId":installation])
-        let (data,response) = try await session.data(for: request)
-        guard let response = response as? HTTPURLResponse else { throw HomeFailure.unavailable }
-        if response.statusCode == 401 { throw HomeFailure.unauthorized }
-        guard response.statusCode == 200, data.count <= 16384 else { throw HomeFailure.unavailable }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .custom { value in
-            let raw = try value.singleValueContainer().decode(String.self)
-            let format = ISO8601DateFormatter()
-            format.formatOptions = [.withInternetDateTime,.withFractionalSeconds]
-            guard let date = format.date(from: raw) else { throw HomeFailure.unavailable }
-            return date
-        }
-        var reply = try decoder.decode(HomeReply.self,from: data)
-        guard (0...60).contains(reply.validUntil.timeIntervalSince(reply.serverNow)) else { throw HomeFailure.unavailable }
-        // Consume network time conservatively rather than extending the server lease.
-        reply.receivedAt = start
+    static func snapshot(base:String,token:String,installation:String) async throws -> HomeReply {
+        let start=ProcessInfo.processInfo.systemUptime
+        var request=URLRequest(url:try endpoint(base,"v1/subscription"))
+        request.setValue("Bearer \(token)",forHTTPHeaderField:"Authorization")
+        let (data,response)=try await session.data(for:request)
+        guard let response=response as? HTTPURLResponse else {throw HomeFailure.unavailable}
+        if response.statusCode==401 {throw HomeFailure.unauthorized}
+        guard response.statusCode==200,data.count<=16384,let stamp=response.value(forHTTPHeaderField:"Date") else {throw HomeFailure.unavailable}
+        let clock=DateFormatter();clock.locale=Locale(identifier:"en_US_POSIX");clock.timeZone=TimeZone(secondsFromGMT:0)
+        clock.dateFormat="EEE, dd MMM yyyy HH:mm:ss z"
+        guard let now=clock.date(from:stamp) else {throw HomeFailure.unavailable}
+        struct Wire:Decodable {let planCode:String;let expiresAt:String?;let effectiveLimit:Int}
+        let value=try JSONDecoder().decode(Wire.self,from:data)
+        let formatter=ISO8601DateFormatter();formatter.formatOptions=[.withInternetDateTime,.withFractionalSeconds]
+        let expiry:Date?
+        if let raw=value.expiresAt {
+            guard let date=formatter.date(from:raw) else {throw HomeFailure.unavailable}
+            expiry=date
+        } else {expiry=nil}
+        let paid=["standard","medium","family"].contains(value.planCode) && value.effectiveLimit>0
+        let plan=value.planCode=="standard" ? "STANDART":value.planCode.uppercased()
+        let sub=paid ? HomeSubscription(id:installation,plan:plan,lifetime:expiry==nil,expiresAt:expiry):nil
+        // Account payment alone does not authorize an imported VPN profile.
+        var reply=HomeReply(serverNow:now,validUntil:now.addingTimeInterval(60),
+            server:HomeServer(id:"fornex-de",countryCode:"DE",countryName:"Германия",protocol:"AmneziaWG"),
+            subscription:sub,device:nil)
+        reply.receivedAt=start
         return reply
     }
     /// Median HTTPS request/response RTT to this VPS, not ICMP or a bandwidth measurement.
-    static func latency(base: String) async -> Int? {
+    static func latency(base: String,token:String?=nil) async -> Int? {
+        guard let token else {return nil}
         do {
             var samples = [Int]()
             for _ in 0..<3 {
-                let request = URLRequest(url: try endpoint(base,"health"),cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:5)
+                var request = URLRequest(url: try endpoint(base,"v1/me"),cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:5)
+                request.setValue("Bearer \(token)",forHTTPHeaderField:"Authorization")
                 let start = ProcessInfo.processInfo.systemUptime
                 let (data,response) = try await session.data(for:request)
                 guard let response = response as? HTTPURLResponse, response.statusCode == 200, data.count <= 4096,
-                      let object = try JSONSerialization.jsonObject(with:data) as? [String:String], object["status"] == "ok" else { return nil }
+                      let object = try JSONSerialization.jsonObject(with:data) as? [String:Any], object["account"] is [String:Any] else { return nil }
                 samples.append(max(1,Int((ProcessInfo.processInfo.systemUptime-start)*1000)))
             }
             return samples.sorted()[1]

@@ -179,7 +179,7 @@ class HomeView(private val activity: Activity, private val session: AuthReply?, 
                 refreshing=false
                 result.onSuccess { snapshot=it; errorLabel.text=""; update();measurePing() }.onFailure {
                     errorLabel.text="Не удалось обновить подписку. Нажмите ↻ для повтора."
-                    if(it is HomeApiException && it.code==401) { stopVpn(); signedOut() }
+                    if((it is HomeApiException && it.code==401)||(it is AuthApiException && it.status==401)) { stopVpn(); signedOut() }
                 }
             }
         }

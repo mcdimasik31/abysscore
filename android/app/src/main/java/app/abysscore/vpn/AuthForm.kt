@@ -32,6 +32,9 @@ class AuthForm(
 ) : ScrollView(activity) {
     private var verification: EmailVerificationDialog? = null
     private var login = initialLogin
+    private var otpRequired=false
+    private var otpValue=""
+    private var otpField:EditText?=null
     private var busy = false
     private var session: AuthReply? = null
     private var emailValue = ""
@@ -65,6 +68,7 @@ class AuthForm(
         emailField?.let { emailValue = it.text.toString() }
         usernameField?.let { usernameValue = it.text.toString() }
         passwordField?.let { passwordValue = it.text.toString() }
+        otpField?.let { otpValue=it.text.toString() }
     }
     private fun text(value: String, size: Float, bold: Boolean = false) = TextView(activity).apply {
         text = value; setTextColor(ink); textSize = size
@@ -73,7 +77,7 @@ class AuthForm(
     }
     private fun render() {
         removeAllViews()
-        emailField = null; usernameField = null; passwordField = null
+        emailField = null; usernameField = null; passwordField = null; otpField=null
         setBackgroundColor(paper)
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
@@ -129,7 +133,7 @@ class AuthForm(
             addVpnCheck(form)
             return
         }
-        emailField = null; usernameField = null; passwordField = null
+        emailField = null; usernameField = null; passwordField = null; otpField=null
         if (!login) emailField = field(form, "Укажите email", "Укажите почту", "email",
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, emailValue)
         usernameField = field(form, if (login) "Логин" else "Придумайте логин",
@@ -138,6 +142,8 @@ class AuthForm(
         passwordField = field(form, if (login) "Пароль" else "Придумайте пароль",
             if (login) "Введите свой пароль" else "Укажите пароль от 8 символов", "lock",
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, passwordValue)
+        if(login && otpRequired) otpField=field(form,"Код аутентификатора","6 цифр","otp",
+            InputType.TYPE_CLASS_NUMBER,otpValue).apply { filters=arrayOf(android.text.InputFilter.LengthFilter(6));importantForAutofill=View.IMPORTANT_FOR_AUTOFILL_NO }
         if (login) {
             val links = LinearLayout(activity).apply { gravity = Gravity.TOP }
             val recovery = text("Забыли пароль?", 14f).apply {
@@ -170,7 +176,7 @@ class AuthForm(
         if (login && usernameValue.contains("@")) {
             emailValue = usernameValue.trim(); usernameValue = ""
         }
-        passwordValue = ""; login = !login; notice = ""; render()
+        passwordValue = ""; otpValue="";otpRequired=false;login = !login; notice = ""; render()
     }
     private fun showPasswordRecovery() {
         if (busy) return
@@ -248,13 +254,14 @@ class AuthForm(
         val user = usernameValue.trim()
         val count = passwordValue.codePointCount(0, passwordValue.length)
         if (!login && !Patterns.EMAIL_ADDRESS.matcher(emailValue.trim()).matches()) { showError("Укажите корректный email."); return }
-        if ((!login && !Regex("[A-Za-z0-9]{4,24}").matches(user)) || (login && user.isEmpty())) {
-            showError(if (login) "Укажите email или логин." else "Логин: от 4 до 24 латинских букв или цифр."); return
+        if ((!login && !Regex("[A-Za-z0-9_]{3,32}").matches(user)) || (login && user.isEmpty())) {
+            showError(if (login) "Укажите email или логин." else "Логин: 3–32 латинские буквы, цифры или подчёркивание."); return
         }
-        if (count > 128 || count < (if (login) 1 else 8)) { showError("Пароль: от 8 до 128 символов."); return }
+        if (passwordValue.toByteArray(Charsets.UTF_8).size > 256 || count < (if (login) 1 else 8)) { showError("Пароль: от 8 символов, максимум 256 байт."); return }
+        if(login && otpRequired && !Regex("[0-9]{6}").matches(otpValue)) { showError("Введите код аутентификатора из 6 цифр.");return }
         (activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
             .hideSoftInputFromWindow(windowToken, 0)
-        val values = if (login) mapOf("identifier" to user, "password" to passwordValue)
+        val values = if (login) mapOf("identifier" to user, "password" to passwordValue)+(if(otpRequired)mapOf("otp" to otpValue) else emptyMap())
             else mapOf("email" to emailValue.trim(), "username" to user, "password" to passwordValue)
         val wasLogin = login
         busy = true; notice = ""; render()
@@ -268,7 +275,7 @@ class AuthForm(
                 if (!isAttachedToWindow || activity.isDestroyed) return@runOnUiThread
                 busy = false
                 result.onSuccess {
-                    passwordValue = ""
+                    passwordValue = "";otpValue=""
                     if (wasLogin) { session = it.first; notice = ""; authenticated(requireNotNull(it.first)) }
                     else {
                         notice = "";render()
@@ -278,6 +285,7 @@ class AuthForm(
                         verification?.show()
                     }
                 }.onFailure {
+                    if(it is AuthApiException && (it.error=="otp_required" || it.error=="invalid_otp")) { otpRequired=true;otpValue="" }
                     notice = if (it is IllegalStateException || it is IllegalArgumentException) it.message.orEmpty()
                         else "Не удалось связаться с сервером. Попробуйте позже."
                 }

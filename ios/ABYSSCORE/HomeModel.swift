@@ -33,21 +33,28 @@ import Foundation
         defer { refreshing=false }
         do {
             let id=try installation ?? InstallationIdentity.load(); installation=id
-            let state=try await HomeTransport.snapshot(base:HomeTransport.configuredBase,token:token,installation:id)
+            let first=try await AuthApi.access()
+            let state:HomeReply
+            do {state=try await HomeTransport.snapshot(base:HomeTransport.configuredBase,token:first,installation:id)}
+            catch HomeFailure.unauthorized {
+                state=try await HomeTransport.snapshot(base:HomeTransport.configuredBase,token:AuthApi.access(force:true,rejected:first),installation:id)
+            }
             try Task.checkCancellation()
             reply=state; loadingError=nil
         } catch is CancellationError {
         } catch {
             if !Task.isCancelled {
                 loadingError=HomeFailure.unavailable.localizedDescription
-                if let failure=error as? HomeFailure, case .unauthorized=failure { reauthenticate=true }
+                if let failure=error as? HomeFailure, case .unauthorized=failure { try? await AuthSession.shared.clear();reauthenticate=true }
+                if let failure=error as? AuthError,failure.unauthorized { reauthenticate=true }
             }
         }
     }
     func measurePing() async {
         guard !isPreview, !measuring else { return }
         measuring=true; defer { measuring=false }
-        let value=await HomeTransport.latency(base:HomeTransport.configuredBase)
+        let active=try? await AuthApi.access()
+        let value=await HomeTransport.latency(base:HomeTransport.configuredBase,token:active)
         if !Task.isCancelled { pingMs=value }
     }
     func connect(_ vpn: VpnController) async {

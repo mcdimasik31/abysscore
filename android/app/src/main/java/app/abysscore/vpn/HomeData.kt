@@ -60,43 +60,34 @@ object HomeApi {
         }
         return JSONObject(raw)
     }
-    fun fetch(base: String, token: String, installationId: String): HomeSnapshot {
-        val start = SystemClock.elapsedRealtime()
-        val connection = connection(base, "/v1/home")
-        try {
-            connection.requestMethod = "POST"; connection.doOutput = true
-            connection.setRequestProperty("Authorization", "Bearer $token")
-            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            val payload = JSONObject().put("installationId", installationId).toString()
-            connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
-            val code = connection.responseCode
-            if (code != 200) throw HomeApiException(code,
-                if (code == 401) "Войдите в аккаунт повторно." else "Не удалось обновить подписку. Попробуйте позже.")
-            val json = readJson(connection)
-            fun date(value: String) = Instant.parse(value).toEpochMilli()
-            val serverTime = date(json.getString("serverNow")); val validUntil = date(json.getString("validUntil"))
-            require(validUntil - serverTime in 0..60000)
-            val sub = json.optJSONObject("subscription")?.let {
-                HomeSubscription(it.getString("plan"), it.getBoolean("lifetime"),
-                    if (it.isNull("expiresAt")) null else date(it.getString("expiresAt")))
-            }
-            val device = json.optJSONObject("device")?.let {
-                HomeDevice(it.getString("id"), it.getString("publicKey"), it.getBoolean("entitled"), it.getBoolean("vpnReady"))
-            }
-            val server = json.getJSONObject("server")
-            return HomeSnapshot(serverTime, validUntil, start, sub, device,
-                server.getString("countryCode"), server.getString("countryName"), server.getString("protocol"))
-        } finally { connection.disconnect() }
-    }
+    fun fetch(base:String,@Suppress("UNUSED_PARAMETER") token:String,installationId:String):HomeSnapshot =
+        AuthApi.read(base) { active ->
+            val start=SystemClock.elapsedRealtime()
+            val connection=connection(base,"/v1/subscription")
+            try {
+                connection.setRequestProperty("Authorization","Bearer $active")
+                val code=connection.responseCode
+                if(code!=200)throw HomeApiException(code,"Не удалось обновить подписку. Попробуйте позже.")
+                val json=readJson(connection)
+                val serverTime=connection.date.takeIf { it>0 } ?: throw HomeApiException(503,"Не удалось проверить время сервера.")
+                val paid=json.getString("planCode") in setOf("standard","medium","family") && json.getInt("effectiveLimit")>0
+                val expiry=if(json.isNull("expiresAt"))null else Instant.parse(json.getString("expiresAt")).toEpochMilli()
+                val plan=when(json.getString("planCode")) { "standard"->"STANDART";"family"->"FAMILY";else->"MEDIUM" }
+                val sub=if(paid)HomeSubscription(plan,expiry==null,expiry) else null
+                // A paid account is not proof that this installation owns a provisioned peer.
+                HomeSnapshot(serverTime,serverTime+60000,start,sub,null)
+            } finally { connection.disconnect() }
+        }
     // HTTPS request/response RTT to this VPS, not ICMP and not a throughput test.
     fun latency(base: String): Int? {
         return runCatching {
             val values = (0..2).map {
-                val connection = connection(base, "/health")
+                val connection = connection(base, "/v1/me")
                 try {
                     val start = SystemClock.elapsedRealtimeNanos()
+                    connection.setRequestProperty("Authorization","Bearer "+AuthApi.access(base))
                     check(connection.responseCode == 200)
-                    check(readJson(connection).getString("status") == "ok")
+                    check(readJson(connection).has("account"))
                     max(1, ((SystemClock.elapsedRealtimeNanos() - start) / 1000000).toInt())
                 } finally { connection.disconnect() }
             }

@@ -3,7 +3,7 @@ name: Сборка Android и iOS
 on:
   push:
     branches: [main]
-    paths: ["android/**", "ios/**", "third_party/**", ".gitmodules", "scripts/*bridge*", "scripts/prepare-*", ".github/workflows/build.yml"]
+    paths: ["android/**", "ios/**", "third_party/**", ".gitmodules", "scripts/*bridge*", "scripts/prepare-*", "scripts/test-mobile-auth.swift", ".github/workflows/build.yml"]
   pull_request:
     paths: ["android/**", "ios/**", "third_party/**", ".gitmodules", "scripts/*bridge*", "scripts/prepare-*", ".github/workflows/build.yml"]
   workflow_dispatch:
@@ -16,7 +16,7 @@ on:
 permissions:
   contents: read
 env:
-  ABYSSCORE_API_URL: ${{ inputs.api_url || vars.ABYSSCORE_API_URL }}
+  ABYSSCORE_API_URL: ${{ inputs.api_url || vars.ABYSSCORE_API_URL || 'https://89.127.210.211:8443' }}
 
 concurrency:
   group: build-${{ github.ref }}
@@ -79,6 +79,10 @@ jobs:
         with:
           go-version: "1.26.x"
           cache: false
+      - name: Проверить контракт входа и ротацию сессии
+        run: |
+          swiftc ios/ABYSSCORE/AuthApi.swift ios/ABYSSCORE/AuthSession.swift scripts/test-mobile-auth.swift -o "$RUNNER_TEMP/abysscore-auth-test"
+          "$RUNNER_TEMP/abysscore-auth-test"
       - name: Подготовить AmneziaWG для симулятора и устройства
         run: |
           bash scripts/prepare-apple.sh

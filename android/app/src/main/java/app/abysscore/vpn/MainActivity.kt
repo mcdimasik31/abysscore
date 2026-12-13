@@ -32,6 +32,7 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 31) {
             splashScreen.setOnExitAnimationListener { it.remove() }
         }
+        AuthApi.configure(this,getString(R.string.api_base_url))
         val dark = chosenDark()
         val configuration = Configuration(resources.configuration).apply {
             uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
@@ -41,7 +42,7 @@ class MainActivity : Activity() {
         handler.postDelayed({
             if (!isFinishing && !isDestroyed) {
                 window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
-                showAuthentication()
+                AuthApi.saved()?.let { showHome(it) } ?: showAuthentication()
             }
         }, if (savedInstanceState == null) 1000L else 0L)
         hideSystemBars()
@@ -50,13 +51,16 @@ class MainActivity : Activity() {
                 if(home?.handleBack()!=true)moveTaskToBack(true)
             }
     }
+    private fun showHome(reply:AuthReply) {
+        home=HomeView(this,reply,chosenDark(),{ AuthApi.clear();showAuthentication(true) })
+        setContentView(home)
+    }
     private fun showAuthentication(login:Boolean=false) {
         home?.dispose(); home=null
         setContentView(AuthForm(this,worker,chosenDark(),themeChanged={ value ->
             window.decorView.setBackgroundColor(if(value)android.graphics.Color.BLACK else android.graphics.Color.WHITE)
         },authenticated={ reply ->
-            home=HomeView(this,reply,chosenDark(),{ showAuthentication(true) })
-            setContentView(home)
+            showHome(reply)
         },initialLogin=login))
     }
     @Deprecated("Legacy navigation on Android 8–12")

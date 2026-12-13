@@ -14,6 +14,9 @@ struct RegistrationView: View {
     @State private var username = ""
     @State private var password = ""
     @State private var login = false
+    @State private var otpRequired=false
+    @State private var otp=""
+    @State private var restoring=true
     @State private var busy = false
     @State private var notice = ""
     @State private var session: AuthReply?
@@ -27,7 +30,9 @@ struct RegistrationView: View {
 
     var body: some View {
         Group {
-            if let current = session {
+            if restoring {
+                ProgressView().tint(ink).frame(maxWidth:.infinity,maxHeight:.infinity).background(paper)
+            } else if let current = session {
                 HomeView(session: current) { session=nil;password="";notice="";login=true }
             } else {
                 ZStack {
@@ -39,6 +44,13 @@ struct RegistrationView: View {
                     }
                 }
             }
+        }
+        .task {
+            guard restoring else {return}
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("--email-preview") {restoring=false;return}
+            #endif
+            session=await AuthApi.restored();restoring=false
         }
         .onAppear {
             #if DEBUG
@@ -141,6 +153,13 @@ struct RegistrationView: View {
                 .focused($focus, equals: .password).submitLabel(.go)
                 .onSubmit { submit() }
                 .modifier(AuthFieldStyle(paper: fieldColor, ink: ink, compact: login))
+            if login && otpRequired {
+                fieldLabel("Код аутентификатора",symbol:"checkmark.shield.fill")
+                TextField("6 цифр",text:$otp)
+                    .keyboardType(.numberPad).textContentType(.oneTimeCode)
+                    .onChange(of:otp) {value in otp=String(value.filter { $0.isASCII && $0.isNumber }.prefix(6))}
+                    .modifier(AuthFieldStyle(paper:fieldColor,ink:ink,compact:login))
+            }
             if login {
                 HStack(alignment: .top, spacing: 8) {
                     Button { showPasswordRecovery = true } label: {
@@ -169,7 +188,7 @@ struct RegistrationView: View {
         if login && username.contains("@") {
             email = username.trimmingCharacters(in: .whitespacesAndNewlines); username = ""
         }
-        login.toggle(); password = ""; notice = ""; focus = nil
+        login.toggle(); password = "";otp="";otpRequired=false;notice = "";focus = nil
     }
     private func fieldLabel(_ title: String, symbol: String) -> some View {
         HStack(spacing: 14) {
@@ -195,23 +214,25 @@ struct RegistrationView: View {
         if !login && (mail.count > 254 || mail.range(of: "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$", options: .regularExpression) == nil) {
             notice = "Укажите корректный email."; return
         }
-        if (!login && user.range(of: "^[A-Za-z0-9]{4,24}$", options: .regularExpression) == nil) ||
+        if (!login && user.range(of: "^[A-Za-z0-9_]{3,32}$", options: .regularExpression) == nil) ||
             (login && user.isEmpty) {
-            notice = login ? "Укажите email или логин." : "Логин: от 4 до 24 латинских букв или цифр."; return
+            notice = login ? "Укажите email или логин." : "Логин: 3–32 латинские буквы, цифры или подчёркивание."; return
         }
-        guard count >= (login ? 1 : 8) && count <= 128 else {
-            notice = "Пароль: от 8 до 128 символов."; return
+        guard count >= (login ? 1 : 8) && password.utf8.count <= 256 else {
+            notice = "Пароль: от 8 символов, максимум 256 байт."; return
         }
         focus = nil; busy = true; notice = ""
         let wasLogin = login
-        let values = login ? ["identifier": user, "password": password] :
+        if login && otpRequired && otp.count != 6 { notice="Введите код аутентификатора из 6 цифр.";return }
+        var values = login ? ["identifier": user, "password": password] :
             ["email": mail, "username": user, "password": password]
+        if login && otpRequired {values["otp"]=otp}
         action = Task { @MainActor in
             defer { busy = false }
             do {
                 if wasLogin {
                     let reply=try await AuthApi.submit(login:true,values:values)
-                    try Task.checkCancellation();password="";session=reply
+                    try Task.checkCancellation();password="";otp="";session=reply
                 } else {
                     let pending=try await AuthApi.register(values:values)
                     try Task.checkCancellation();password="";code="";verificationNotice="";challenge=pending
@@ -219,6 +240,7 @@ struct RegistrationView: View {
             } catch is CancellationError {
             } catch {
                 if !Task.isCancelled {
+                    if let failure=error as? AuthError,["otp_required","invalid_otp"].contains(failure.code ?? "") {otpRequired=true;otp=""}
                     notice = (error as? AuthError)?.localizedDescription ??
                         "Не удалось связаться с сервером. Попробуйте позже."
                 }
