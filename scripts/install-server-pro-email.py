@@ -23,7 +23,7 @@ CANDIDATE = Path("/root/abysscore-email-test/backend")
 SMTP = Path("/etc/abysscore/smtp.env")
 STATUS = Path("/root/abysscore-email-install-status.json")
 BACKUPS = Path("/root/abysscore-email-backups")
-CHECKER_SHA = "b5711618429edcfeac4d0a6fc57d9e16e414c0d7783a9ca602fc42309af39c03"
+CHECKER_SHA = "40c36ff19d00c624228d1d2c514fb02f74396f74b4fe454a7191ab6ea60b78bb"
 BUILD_FILES = {"Dockerfile": "390f76e93103bc3970af51f969e0b86986af04c6366f18920170470db47975d1",
                ".dockerignore": "6fdbbf6cdeebea468e7d26ac7359641f776585902c268d960385ab5393a2485b"}
 MAIL_KEYS = {"SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM", "EMAIL_CODE_SECRET"}
