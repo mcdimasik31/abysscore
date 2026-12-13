@@ -17,6 +17,13 @@ def wait_for(value):
     for _ in range(12):
         xml=hierarchy()
         root=ET.fromstring(xml)
+        # A fresh emulator displays Android's one-time immersive-mode tutorial above the app.
+        if any(node.get('resource-id')=='android:id/immersive_cling_title' for node in root.iter('node')):
+            button=next(node for node in root.iter('node') if node.get('resource-id')=='android:id/ok')
+            x1,y1,x2,y2=map(int,re.findall(r'\d+',button.get('bounds')))
+            adb('shell','input','tap',str((x1+x2)//2),str((y1+y2)//2))
+            time.sleep(0.5)
+            continue
         if any(value in (node.get('content-desc','')+' '+node.get('text','')) for node in root.iter('node')):return xml
         time.sleep(0.5)
     capture('failure')
