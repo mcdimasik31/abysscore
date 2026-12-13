@@ -9,7 +9,7 @@ const limit={rateLimit:{max:8,timeWindow:'1 minute'}};
 const err=(reply,status,error)=>reply.code(status).send({error});
 export async function activeDevice(db,secret){
  if(!validToken(secret))return null;
- const {rows:[row]}=await db.query("SELECT d.id,d.account_id,d.name,e.plan_code,e.expires_at,e.effective_limit FROM vpn_access_devices d JOIN accounts a ON a.id=d.account_id JOIN vpn_entitlements e ON e.account_id=d.account_id WHERE d.token_hash=$1 AND NOT a.disabled AND e.plan_code IN ('standard','medium','family') AND (SELECT count(*) FROM vpn_access_devices x WHERE x.account_id=d.account_id AND (x.created_at,x.id)<=(d.created_at,d.id))<=e.effective_limit",[hashToken(secret)]);
+ const {rows:[row]}=await db.query("SELECT d.id,d.account_id,d.recipient_account_id,d.name,e.plan_code,e.expires_at,e.effective_limit FROM vpn_access_devices d JOIN accounts a ON a.id=d.account_id JOIN vpn_entitlements e ON e.account_id=d.account_id WHERE d.token_hash=$1 AND NOT a.disabled AND (d.recipient_account_id IS NULL OR EXISTS (SELECT 1 FROM accounts recipient WHERE recipient.id=d.recipient_account_id AND NOT recipient.disabled)) AND e.plan_code IN ('standard','medium','family') AND (SELECT count(*) FROM vpn_access_devices x WHERE x.account_id=d.account_id AND (x.created_at,x.id)<=(d.created_at,d.id))<=e.effective_limit",[hashToken(secret)]);
  return row||null;
 }
 export function registerAccessRoutes(app,pool,{authenticate,passwordWork,factor,lockActive,activationBudget}){
@@ -17,8 +17,9 @@ export function registerAccessRoutes(app,pool,{authenticate,passwordWork,factor,
   const id=request.account.id;
   const {rows:[info]}=await pool.query('SELECT e.plan_code,e.expires_at,e.effective_limit,k.created_at AS key_created_at,k.key_version FROM vpn_entitlements e LEFT JOIN vpn_access_keys k ON k.account_id=e.account_id WHERE e.account_id=$1',[id]);
   if(!info)return err(reply,401,'invalid_credentials');
-  const {rows}=await pool.query('SELECT id,name,created_at FROM vpn_access_devices WHERE account_id=$1 ORDER BY created_at,id',[id]);
-  return {planCode:info.plan_code,expiresAt:info.expires_at,lifetime:info.plan_code!=='none'&&info.expires_at===null,deviceLimit:paid.includes(info.plan_code)?info.effective_limit:0,hasKey:!!info.key_created_at,keyVersion:info.key_version??null,devices:rows.map(x=>({id:x.id,name:x.name,createdAt:x.created_at}))};
+  const {rows}=await pool.query('SELECT d.id,d.name,d.created_at,d.recipient_account_id,a.username AS recipient_username FROM vpn_access_devices d LEFT JOIN accounts a ON a.id=d.recipient_account_id WHERE d.account_id=$1 ORDER BY d.created_at,d.id',[id]);
+  const {rows:received}=await pool.query("SELECT d.id,d.name,d.created_at,e.plan_code,e.expires_at,(NOT owner.disabled AND e.plan_code IN ('standard','medium','family') AND (SELECT count(*) FROM vpn_access_devices x WHERE x.account_id=d.account_id AND (x.created_at,x.id)<=(d.created_at,d.id))<=e.effective_limit) AS entitled FROM vpn_access_devices d JOIN accounts owner ON owner.id=d.account_id JOIN vpn_entitlements e ON e.account_id=d.account_id WHERE d.recipient_account_id=$1 AND d.account_id<>$1 ORDER BY d.created_at,d.id",[id]);
+  return {planCode:info.plan_code,expiresAt:info.expires_at,lifetime:info.plan_code!=='none'&&info.expires_at===null,deviceLimit:paid.includes(info.plan_code)?info.effective_limit:0,hasKey:!!info.key_created_at,keyVersion:info.key_version??null,devices:rows.map(x=>({id:x.id,name:x.name,createdAt:x.created_at,recipientAccountId:x.recipient_account_id,recipientUsername:x.recipient_username})),receivedDevices:received.map(x=>({id:x.id,name:x.name,createdAt:x.created_at,planCode:x.plan_code,expiresAt:x.expires_at,lifetime:x.entitled&&x.expires_at===null,entitled:x.entitled}))};
  });
  app.post('/v1/access/key',{preHandler:authenticate,config:limit,schema:{body:object({currentPassword:{type:'string',minLength:1,maxLength:256},otp:{type:'string',pattern:'^[0-9]{6}$'}},['currentPassword'])}},async(request,reply)=>{
   const id=request.account.id,{currentPassword,otp}=request.body;
@@ -61,16 +62,17 @@ export function registerAccessRoutes(app,pool,{authenticate,passwordWork,factor,
    const {rows:[e]}=await db.query('SELECT plan_code,effective_limit FROM vpn_entitlements WHERE account_id=$1',[owner.id]);
    if(!still.rowCount||!e||!paid.includes(e.plan_code)){await db.query('ROLLBACK');return err(reply,401,'invalid_access_key');}
    const hash=hashToken(deviceToken);
-   const {rows:[prior]}=await db.query('SELECT id,account_id FROM vpn_access_devices WHERE token_hash=$1',[hash]);
+   const {rows:[prior]}=await db.query('SELECT id,account_id,recipient_account_id FROM vpn_access_devices WHERE token_hash=$1',[hash]);
    if(prior){
     const current=await activeDevice(db,deviceToken);
-    if(prior.account_id!==owner.id||!current){await db.query('ROLLBACK');return err(reply,409,'device_conflict');}
+    if(prior.account_id!==owner.id||!current||(prior.recipient_account_id!==null&&prior.recipient_account_id!==owner.id)||(parsed.version===1&&prior.recipient_account_id!==null)){await db.query('ROLLBACK');return err(reply,409,'device_conflict');}
+    if(parsed.version===2&&prior.recipient_account_id===null)await db.query('UPDATE vpn_access_devices SET recipient_account_id=$2 WHERE id=$1',[prior.id,owner.id]);
     await db.query('COMMIT');return {deviceId:prior.id,planCode:e.plan_code};
    }
    const {rows:[count]}=await db.query('SELECT count(*)::int AS n FROM vpn_access_devices WHERE account_id=$1',[owner.id]);
    if(count.n>=e.effective_limit){await db.query('ROLLBACK');return err(reply,409,'device_limit');}
    const id=randomUUID();
-   const inserted=await db.query('INSERT INTO vpn_access_devices(id,account_id,token_hash,name) VALUES($1,$2,$3,$4) ON CONFLICT(token_hash) DO NOTHING RETURNING id',[id,owner.id,hash,name]);
+   const inserted=await db.query('INSERT INTO vpn_access_devices(id,account_id,token_hash,name,recipient_account_id) VALUES($1,$2,$3,$4,$5) ON CONFLICT(token_hash) DO NOTHING RETURNING id',[id,owner.id,hash,name,parsed.version===2?owner.id:null]);
    if(!inserted.rowCount){await db.query('ROLLBACK');return err(reply,409,'device_conflict');}
    await db.query('COMMIT');return reply.code(201).send({deviceId:id,planCode:e.plan_code});
   }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
@@ -79,18 +81,19 @@ export function registerAccessRoutes(app,pool,{authenticate,passwordWork,factor,
   const secret=request.headers.authorization?.match(/^Device ([A-Za-z0-9_-]{43})$/)?.[1];
   const d=await activeDevice(pool,secret);
   if(!d)return err(reply,401,'device_revoked');
-  return {deviceId:d.id,planCode:d.plan_code,expiresAt:d.expires_at,lifetime:d.expires_at===null,deviceLimit:d.effective_limit};
+  return {deviceId:d.id,recipientAccountId:d.recipient_account_id,planCode:d.plan_code,expiresAt:d.expires_at,lifetime:d.expires_at===null,deviceLimit:d.effective_limit};
  });
  app.delete('/v1/access/devices/:id',{preHandler:authenticate,config:limit,schema:{params:object({id:uuid})}},async(request,reply)=>{
   const db=await pool.connect();
   try{
    await db.query('BEGIN');
-   const owner=await db.query('SELECT id FROM accounts WHERE id=$1 AND NOT disabled FOR UPDATE',[request.account.id]);
-   if(!owner.rowCount){await db.query('ROLLBACK');return err(reply,401,'invalid_credentials');}
+   const {rows:[device]}=await db.query('SELECT account_id FROM vpn_access_devices WHERE id=$1 AND (account_id=$2 OR recipient_account_id=$2)',[request.params.id,request.account.id]);
+   const ids=[...new Set([request.account.id,...(device?[device.account_id]:[])])];
+   const {rows:locked}=await db.query('SELECT id,disabled FROM accounts WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE',[ids]);
+   if(!locked.some(x=>x.id===request.account.id&&!x.disabled)){await db.query('ROLLBACK');return err(reply,401,'invalid_credentials');}
    const session=await db.query('SELECT id FROM sessions WHERE id=$1 AND account_id=$2 AND access_hash=$3 AND access_expires_at>now() AND refresh_expires_at>now() FOR UPDATE',[request.account.session_id,request.account.id,hashToken(request.headers.authorization.slice(7))]);
    if(!session.rowCount){await db.query('ROLLBACK');return err(reply,401,'invalid_credentials');}
-   await db.query('UPDATE vpn_managed_peers SET revoked=true,confirmed_state=NULL,confirmed_at=NULL WHERE request_id IN (SELECT id FROM vpn_enrollment_requests WHERE account_id=$1 AND access_device_id=$2) AND NOT revoked',[request.account.id,request.params.id]);
-   await db.query('DELETE FROM vpn_access_devices WHERE account_id=$1 AND id=$2',[request.account.id,request.params.id]);
+   await db.query('DELETE FROM vpn_access_devices WHERE (account_id=$1 OR recipient_account_id=$1) AND id=$2',[request.account.id,request.params.id]);
    await db.query('COMMIT');return reply.code(204).send();
   }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
  });

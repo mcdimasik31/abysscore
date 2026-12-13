@@ -33,6 +33,7 @@ export async function applySubscription(client,accountId,actorId,change,source='
  if(lifetime&&(source!=='admin'||!actorId))throw new Error('Lifetime grant requires an administrator');
  if(kind==='cancel'){
   await client.query('DELETE FROM vpn_subscriptions WHERE account_id=$1',[accountId]);
+  await client.query('UPDATE vpn_device_invitations SET revoked_at=now() WHERE owner_account_id=$1 AND consumed_at IS NULL AND revoked_at IS NULL',[accountId]);
   // Explicit cancellation is permanent for existing managed peers, even if a new term is granted before the agent polls.
   await client.query('UPDATE vpn_managed_peers SET revoked=true,confirmed_state=NULL,confirmed_at=NULL WHERE request_id IN (SELECT id FROM vpn_enrollment_requests WHERE account_id=$1) AND NOT revoked',[accountId]);
  }else{

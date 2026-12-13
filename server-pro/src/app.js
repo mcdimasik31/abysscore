@@ -7,6 +7,7 @@ import { databaseReady,transientDatabaseError } from './runtime.js';
 import { proxyPolicy } from './proxy-policy.js';
 import { passwordOnlyMode, mfaSetupAllowed } from './auth-policy.js';
 import { registerAccessRoutes,activeDevice } from './access-routes.js';
+import { registerInvitationRoutes } from './invitation-routes.js';
 import { registerPromoRoutes } from './promo-routes.js';
 import { registerOrderRoutes } from './order-routes.js';
 import { registerAdminWeb } from './admin-web.js';
@@ -422,6 +423,7 @@ export async function makeApp(pool, options = {}) {
   registerProvisionRoutes(app,pool);
 
   registerAccessRoutes(app,pool,{authenticate,passwordWork,factor,lockActive,activationBudget:(key,reply)=>enforceBudget(activationBudget,key,reply)});
+  registerInvitationRoutes(app,pool,{authenticate,activationBudget:(key,reply)=>enforceBudget(activationBudget,key,reply)});
   registerPromoRoutes(app,pool,{authenticate});
   registerOrderRoutes(app,pool,{authenticate});
   async function authenticateVpn(request,reply){
