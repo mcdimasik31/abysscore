@@ -28,9 +28,9 @@ test('subscription renews and upgrades without rotating activation key, owner hi
   const hash=(await pool.query('SELECT key_hash FROM vpn_access_keys WHERE account_id=$1',[id])).rows[0].key_hash;
   const renewal=await change('grant_subscription','standard',30);assert.equal(renewal.kind,'renew');assert.equal(renewal.expiresAt-start.expiresAt,30*86400000);
   const upgrade=await change('grant_subscription','family',30);assert.equal(upgrade.kind,'upgrade');assert.equal(upgrade.expiresAt-renewal.expiresAt,30*86400000);
-  assert.equal((await change('grant_subscription','medium',30)).error,'active_downgrade');
+  assert.equal((await change('grant_subscription','standard',30)).error,'active_downgrade');
   assert.equal((await pool.query('SELECT key_hash FROM vpn_access_keys WHERE account_id=$1',[id])).rows[0].key_hash,hash);
-  const sub=await req('GET','/v1/subscription',null,owner.accessToken);assert.equal(sub.json().effectiveLimit,20);
+  const sub=await req('GET','/v1/subscription',null,owner.accessToken);assert.equal(sub.json().effectiveLimit,10);
   assert.equal((await change('cancel_subscription')).kind,'cancel');
   const history=await req('GET','/v1/subscription/history',null,owner.accessToken);
   assert.deepEqual(history.json().events.map(x=>x.kind),['cancel','upgrade','renew','grant']);

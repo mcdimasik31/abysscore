@@ -23,7 +23,7 @@ test('pre-release lifecycle: all tier limits, session rotation, guest isolation 
  try{
   await pool.query("INSERT INTO vpn_servers(id,name,country_code,city,protocol,enabled,accepting_requests) VALUES($1,'Acceptance','DE','Test','WireGuard',true,true)",[server]);
   await pool.query("INSERT INTO vpn_nodes(server_id,token_hash,interface_name,server_public_key,pool_prefix,capacity,provision_enabled,endpoint_ipv4,endpoint_port,dns_ipv4) VALUES($1,$2,'abyss0',$3,'10.93.7',20,true,'192.0.2.1',51820,'10.93.7.1')",[server,hashToken(nodeToken),serverKey]);
-  for(const [tier,limit] of [['standard',4],['medium',10],['family',20]]){
+  for(const [tier,limit] of [['standard',5],['family',10]]){
    ownerIp='192.0.2.'+limit;
    const username='accept_'+randomBytes(8).toString('hex');names.push(username);
    const reg=await expect(201,'POST','/v1/auth/register',{username,password});

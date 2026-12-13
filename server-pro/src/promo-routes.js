@@ -25,7 +25,7 @@ export function registerPromoRoutes(app,pool,{authenticate}){
     const subscription=await db.query('SELECT 1 FROM vpn_subscriptions WHERE account_id=$1',[id]);
     if(used.rowCount||history.rowCount||subscription.rowCount){await db.query('ROLLBACK');return err(reply,409,'trial_unavailable');}
    }
-   const change=await prepareSubscription(db,id,'grant_subscription',promo.plan_code,promo.days);
+   const change=await prepareSubscription(db,id,'grant_subscription',promo.plan_code,promo.days,{allowLegacy:true,legacyDeviceLimit:promo.legacy_device_limit});
    if(change.error){await db.query('ROLLBACK');return err(reply,409,change.error);}
    await applySubscription(db,id,null,change,promo.kind);
    await db.query('INSERT INTO vpn_promotion_redemptions(promotion_id,account_id,kind) VALUES($1,$2,$3)',[promo.id,id,promo.kind]);
@@ -71,7 +71,7 @@ export function registerAdminPromoRoutes(app,pool,{requireAdmin,passwordWork,fac
   }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
  }
  app.post('/v1/admin/promotions',{preHandler:requireAdmin,config:limited,schema:{body:adminBody({
-  kind:{type:'string',enum:['promo','gift','trial']},planCode:{type:'string',enum:['standard','medium','family']},
+  kind:{type:'string',enum:['promo','gift','trial']},planCode:{type:'string',enum:['standard','family']},
   days:{type:'integer',minimum:1,maximum:366},maxUses:{type:'integer',minimum:1,maximum:10000},
   validDays:{type:'integer',minimum:1,maximum:366},reason,currentPassword:password,otp
  })}},async(request,reply)=>{

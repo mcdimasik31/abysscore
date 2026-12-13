@@ -16,7 +16,7 @@ test('admin promo issuance, atomic gift redemption, duplicate retry and trial re
   }
   const [admin,first,second,third]=users,seed=randomBytes(20);
   await pool.query("UPDATE accounts SET role='superadmin',mfa_secret=$1 WHERE id=$2",[seal(seed,configuredKey(),admin.account.id),admin.account.id]);
-  const payload={kind:'gift',planCode:'medium',days:30,maxUses:1,validDays:30,reason:'CI gift',currentPassword:password,otp:hotp(seed,Math.floor(Date.now()/30000))};
+  const payload={kind:'gift',planCode:'family',days:30,maxUses:1,validDays:30,reason:'CI gift',currentPassword:password,otp:hotp(seed,Math.floor(Date.now()/30000))};
   assert.equal((await req('POST','/v1/admin/promotions',payload,first.accessToken)).statusCode,403);
   const created=await req('POST','/v1/admin/promotions',payload,admin.accessToken);
   assert.equal(created.statusCode,201);promoIds.push(created.json().id);

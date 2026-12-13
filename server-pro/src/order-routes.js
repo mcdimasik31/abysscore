@@ -2,8 +2,8 @@ import {randomUUID} from 'node:crypto';
 import {hashToken,validPassword,verifyPassword} from './security.js';
 import {prepareSubscription,applySubscription} from './subscriptions.js';
 const uuid={type:'string',pattern:'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'};
-const planCode={type:'string',enum:['standard','medium','family']};
-const days={type:'integer',enum:[30,90,365]};
+const planCode={type:'string',enum:['standard','family']};
+const days={type:'integer',enum:[7,14,30,60,90,180,360]};
 const amountMinor={type:'integer',minimum:1,maximum:100000000};
 const currency={type:'string',enum:['RUB']};
 const object=(properties,required=Object.keys(properties))=>({type:'object',additionalProperties:false,properties,required});
@@ -19,14 +19,14 @@ async function liveSession(db,request){
  const session=await db.query('SELECT id FROM sessions WHERE id=$1 AND account_id=$2 AND access_hash=$3 AND access_expires_at>now() AND refresh_expires_at>now() FOR UPDATE',[request.account.session_id,request.account.id,hashToken(request.headers.authorization.slice(7))]);
  return session.rowCount>0;
 }
-async function purchaseAllowed(db,id,plan,term){
+async function purchaseAllowed(db,id,plan,term,options){
  const {rows:[current]}=await db.query('SELECT plan_code FROM vpn_entitlements WHERE account_id=$1',[id]);
  if(current?.plan_code!=='none'&&current?.plan_code!==plan)return {error:'paid_plan_change_unavailable'};
- return prepareSubscription(db,id,'grant_subscription',plan,term);
+ return prepareSubscription(db,id,'grant_subscription',plan,term,options);
 }
 export function registerOrderRoutes(app,pool,{authenticate}){
  app.get('/v1/prices',{preHandler:authenticate},async()=>{
-  const {rows}=await pool.query("SELECT p.plan_code,p.days,p.amount_minor,p.currency FROM vpn_prices p JOIN vpn_plans v ON v.code=p.plan_code WHERE p.enabled AND v.enabled AND v.code IN ('standard','medium','family') ORDER BY v.key_limit,p.days");
+  const {rows}=await pool.query("SELECT p.plan_code,p.days,p.amount_minor,p.currency FROM vpn_prices p JOIN vpn_plans v ON v.code=p.plan_code WHERE p.enabled AND v.enabled AND v.code IN ('standard','family') AND p.days IN (7,14,30,60,90,180,360) ORDER BY v.key_limit,p.days");
   return {prices:rows.map(x=>({planCode:x.plan_code,days:x.days,amountMinor:x.amount_minor,currency:x.currency}))};
  });
  app.get('/v1/orders',{preHandler:authenticate},async request=>{
@@ -127,7 +127,7 @@ export function registerAdminOrderRoutes(app,pool,{requireAdmin,passwordWork,fac
    if(order.amount_minor!==b.amountMinor||order.currency!==b.currency)return {error:'payment_amount_mismatch'};
    if(order.status==='confirmed')return order.payment_reference===b.paymentReference?{body:{ok:true,alreadyConfirmed:true}}:{error:'order_unavailable'};
    if(order.status!=='pending'||!order.valid)return {error:'order_unavailable'};
-   const change=await purchaseAllowed(db,order.account_id,order.plan_code,order.days);
+   const change=await purchaseAllowed(db,order.account_id,order.plan_code,order.days,{allowLegacy:true,legacyDeviceLimit:order.legacy_device_limit});
    if(change.error)return change;
    await db.query("UPDATE vpn_orders SET status='confirmed',confirmed_at=now(),payment_reference=$1 WHERE id=$2",[b.paymentReference,id]);
    await applySubscription(db,order.account_id,actor,change,'manual_payment');

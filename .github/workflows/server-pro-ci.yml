@@ -41,7 +41,7 @@ jobs:
           node-version: '24'
       - name: Установить зависимости из lockfile
         run: npm ci --no-audit --no-fund
-      - name: Проверить 23 миграции и повторное применение
+      - name: Проверить 24 миграции и повторное применение
         run: |
           npm run migrate
           npm run migrate
@@ -59,7 +59,7 @@ jobs:
               if len(values) != 1:
                   raise SystemExit('Missing or ambiguous TAP summary: ' + name)
               return int(values[0])
-          assert count('tests') >= 82
+          assert count('tests') >= 84
           assert count('pass') == count('tests')
           assert count('fail') == count('skipped') == count('cancelled') == 0
           PYTEST
