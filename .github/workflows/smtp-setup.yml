@@ -2,9 +2,9 @@ name: Проверка настройки SMTP
 on:
   push:
     branches: [main]
-    paths: ["scripts/*gmail-smtp.py", "scripts/test-smtp-*.py", "scripts/*server-pro-email.py", ".github/workflows/smtp-setup.yml"]
+    paths: ["scripts/*gmail-smtp.py", "scripts/test-smtp-*.py", "scripts/*server-pro-email.py", "scripts/*registration-username.py", ".github/workflows/smtp-setup.yml"]
   pull_request:
-    paths: ["scripts/*gmail-smtp.py", "scripts/test-smtp-*.py", "scripts/*server-pro-email.py", ".github/workflows/smtp-setup.yml"]
+    paths: ["scripts/*gmail-smtp.py", "scripts/test-smtp-*.py", "scripts/*server-pro-email.py", "scripts/*registration-username.py", ".github/workflows/smtp-setup.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,3 +26,5 @@ jobs:
         run: python scripts/test-install-server-pro-email.py
       - name: Проверить включение почты и согласованное правило пароля
         run: python scripts/test-activate-server-pro-email.py
+      - name: Проверить безопасную диагностику занятого логина
+        run: python scripts/test-registration-username.py
