@@ -47,6 +47,15 @@ test('migration 024 upgrades legacy data once and preserves active grants and ma
   assert.equal((await db.query("SELECT amount_minor FROM vpn_prices WHERE plan_code='standard' AND days=30")).rows[0].amount_minor,29900);
   assert.equal((await entitlement(old)).effective_limit,20);assert.equal((await entitlement(fresh)).effective_limit,10);
   assert.equal((await db.query('SELECT count(*)::int AS n FROM vpn_catalog_migrations')).rows[0].n,1);
+  // Expiry removes legacy entitlement; regrant cannot silently truncate existing devices.
+  await db.query("UPDATE vpn_subscriptions SET expires_at=now()-interval '1 second' WHERE account_id=$1",[old]);
+  assert.deepEqual(await entitlement(old),{plan_code:'none',effective_limit:0});
+  assert.equal((await prepareSubscription(db,old,'grant_subscription','family',30)).error,'limit_below_usage');
+  const promised=(await db.query('SELECT * FROM vpn_orders WHERE id=$1',[order])).rows[0];
+  const oldOrderGrant=await prepareSubscription(db,fresh,'grant_subscription',promised.plan_code,promised.days,{allowLegacy:true,legacyDeviceLimit:promised.legacy_device_limit});
+  assert.equal(oldOrderGrant.legacyDeviceLimit,20);
+  await applySubscription(db,fresh,null,oldOrderGrant,'manual_payment');
+  assert.equal((await entitlement(fresh)).effective_limit,20);
  }finally{await db.query('ROLLBACK');db.release();await pool.end();}
 });
 

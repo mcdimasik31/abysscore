@@ -1,7 +1,7 @@
 // Called within the existing administrator transaction, holding the target account row lock.
 export async function prepareSubscription(client,accountId,action,planCode,days,{allowLegacy=false,legacyDeviceLimit=null}={}){
  const {rows:[current]}=await client.query(
-  'SELECT s.plan_code,s.expires_at,s.legacy_device_limit,CASE WHEN s.plan_code='family' THEN GREATEST(p.key_limit,COALESCE(s.legacy_device_limit,0)) ELSE p.key_limit END AS key_limit,(s.expires_at>now() AND p.enabled) AS active FROM vpn_subscriptions s JOIN vpn_plans p ON p.code=s.plan_code WHERE s.account_id=$1 FOR UPDATE OF s',[accountId]);
+  "SELECT s.plan_code,s.expires_at,s.legacy_device_limit,CASE WHEN s.plan_code='family' THEN GREATEST(p.key_limit,COALESCE(s.legacy_device_limit,0)) ELSE p.key_limit END AS key_limit,(s.expires_at>now() AND p.enabled) AS active FROM vpn_subscriptions s JOIN vpn_plans p ON p.code=s.plan_code WHERE s.account_id=$1 FOR UPDATE OF s",[accountId]);
  if(action==='cancel_subscription'){
   if(!current)return {error:'subscription_not_found'};
   return {kind:'cancel',current};
