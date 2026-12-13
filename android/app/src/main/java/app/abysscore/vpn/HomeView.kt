@@ -65,7 +65,7 @@ class HomeView(private val activity: Activity, private val session: AuthReply?, 
     }
     init {
         check(!preview || BuildConfig.DEBUG)
-        scroll.addView(board,ScrollView.LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.MATCH_PARENT))
+        scroll.addView(board,FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.MATCH_PARENT))
         board.addView(artwork,LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.MATCH_PARENT))
         addView(scroll,LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.MATCH_PARENT))
         addView(backdrop,LayoutParams(LayoutParams.MATCH_PARENT,LayoutParams.MATCH_PARENT))
@@ -97,7 +97,7 @@ class HomeView(private val activity: Activity, private val session: AuthReply?, 
     private fun addTarget(view: View,rect: RectF) { targets.add(view to rect); board.addView(view) }
     override fun onSizeChanged(w:Int,h:Int,oldw:Int,oldh:Int) {
         super.onSizeChanged(w,h,oldw,oldh)
-        board.layoutParams=ScrollView.LayoutParams(LayoutParams.MATCH_PARENT,max(h,(w*2048f/1152).roundToInt()))
+        board.layoutParams=FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT,max(h,(w*2048f/1152).roundToInt()))
     }
     override fun onLayout(changed:Boolean,l:Int,t:Int,r:Int,b:Int) {
         super.onLayout(changed,l,t,r,b)

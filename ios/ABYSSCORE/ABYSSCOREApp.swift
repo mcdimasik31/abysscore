@@ -9,10 +9,20 @@ struct ABYSSCOREApp: App {
 private struct EntryView: View {
     @AppStorage("appearance") private var appearance = "system"
     @State private var ready = false
+    #if DEBUG
+    @State private var previewDismissed = false
+    #endif
     var body: some View {
         Group {
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("--home-preview") && !previewDismissed {
+                HomeView(previewSubscribed:!ProcessInfo.processInfo.arguments.contains("--empty"),previewDark:ProcessInfo.processInfo.arguments.contains("--dark")) { previewDismissed=true }
+            } else if ready { RegistrationView() }
+            else { StartupView() }
+            #else
             if ready { RegistrationView() }
             else { StartupView() }
+            #endif
         }
         .preferredColorScheme(appearance == "dark" ? .dark : appearance == "light" ? .light : nil)
         .task {

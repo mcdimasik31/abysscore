@@ -4,6 +4,7 @@ struct RegistrationView: View {
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage("appearance") private var appearance = "system"
     @State private var showVpn = false
+    @State private var showHomePreviews = false
     @State private var showPasswordRecovery = false
     @State private var email = ""
     @State private var username = ""
@@ -21,6 +22,13 @@ struct RegistrationView: View {
     private var fieldColor: Color { dark ? Color(white: 0.2) : Color(white: 0.85) }
 
     var body: some View {
+        Group {
+            if let current = session {
+                HomeView(session: current) { session=nil;password="";notice="";login=true }
+            } else { authenticationBody }
+        }
+    }
+    private var authenticationBody: some View {
         GeometryReader { geometry in
             ScrollView {
                 VStack(spacing: 0) {
@@ -35,6 +43,9 @@ struct RegistrationView: View {
         .textInputAutocapitalization(.never).autocorrectionDisabled()
         .onDisappear { action?.cancel() }
         .sheet(isPresented: $showVpn) { VpnDiagnosticsView() }
+        #if DEBUG
+        .sheet(isPresented: $showHomePreviews) { HomePreviewGallery() }
+        #endif
         .alert("Восстановление пароля", isPresented: $showPasswordRecovery) {
             Button("Понятно", role: .cancel) { }
         } message: {
@@ -78,6 +89,7 @@ struct RegistrationView: View {
             #if DEBUG
             Button("Проверить VPN") { showVpn = true }
                 .frame(minHeight: 48).padding(.top, 24)
+            Button("Предпросмотр главной") { showHomePreviews=true }.frame(minHeight:48)
             #endif
         }
     }

@@ -61,6 +61,7 @@ internal class HomeArtwork(context: Context) : View(context) {
         val sx=width/1152f; val sy=height/2048f
         val ink=if(dark) Color.WHITE else Color.BLACK; val paper=if(dark) Color.BLACK else Color.WHITE
         canvas.drawColor(paper)
+        val latencyColor=when { pingMs==null -> 0xFF888888.toInt(); pingMs!!<=100 -> 0xFF169C51.toInt(); else -> 0xFFE53935.toInt() }
         fun rect(x: Float,y: Float,w: Float,h: Float)=RectF(x*sx,y*sy,(x+w)*sx,y*sy+h*sx)
         fun text(value: String,x: Float,y: Float,size: Float,bold: Boolean=false,color: Int=ink,align: Paint.Align=Paint.Align.CENTER) {
             paint.style=Paint.Style.FILL; paint.color=color; paint.textSize=size*sx; paint.textAlign=align
@@ -76,15 +77,15 @@ internal class HomeArtwork(context: Context) : View(context) {
         }
         HomeGraphics.icon(canvas,rect(1013f,52f,86f,86f),if(dark)"sun" else "moon",ink,paper)
         paint.style=Paint.Style.FILL; paint.color=ink
-        canvas.drawCircle(width/2,512*sy,264*sx,paint)
+        canvas.drawCircle(width/2f,512*sy,264*sx,paint)
         paint.style=Paint.Style.STROKE; paint.color=0xFFB4B4B4.toInt(); paint.strokeWidth=20*sx
-        canvas.drawCircle(width/2,512*sy,254*sx,paint)
+        canvas.drawCircle(width/2f,512*sy,254*sx,paint)
         HomeGraphics.icon(canvas,RectF(472*sx,512*sy-104*sx,680*sx,512*sy+104*sx),"power",paper,ink)
         text(powerLabel,576f,914f,76f,true)
         row("Подписка: ",snapshot?.subscription?.plan ?: "—",1085f)
         row("Срок подписки: ",snapshot?.remaining(SystemClock.elapsedRealtime()) ?: "—",1155f)
         text("Протокол ${snapshot?.protocol ?: "AmneziaWG"}",260f,1292f,31f,align=Paint.Align.LEFT)
-        HomeGraphics.icon(canvas,rect(842f,1250f,58f,58f),"gauge",ink,paper)
+        HomeGraphics.icon(canvas,rect(842f,1250f,58f,58f),"gauge",latencyColor,paper)
         HomeGraphics.icon(canvas,rect(934f,1250f,58f,58f),"refresh",ink,paper)
         val flag=rect(122f,1329f,110f,110f); val path=HomeGraphics.squircle(flag)
         val save=canvas.save(); canvas.clipPath(path)
@@ -97,7 +98,6 @@ internal class HomeArtwork(context: Context) : View(context) {
         paint.style=Paint.Style.FILL; paint.color=if(dark)0xFF333333.toInt() else 0xFFD9D9D9.toInt()
         canvas.drawRoundRect(rect(260f,1329f,770f,110f),42*sx,42*sx,paint)
         text(snapshot?.countryName ?: "Германия",292f,1405f,52f,true,align=Paint.Align.LEFT)
-        val latencyColor=when { pingMs==null -> 0xFF888888.toInt(); pingMs!!<=100 -> 0xFF169C51.toInt(); else -> 0xFFE53935.toInt() }
         text(pingMs?.let { "$it мс" } ?: "— мс",998f,1405f,50f,color=latencyColor,align=Paint.Align.RIGHT)
         paint.color=ink; canvas.drawRoundRect(RectF(34*sx,1804*sy,1118*sx,height+180*sx),130*sx,130*sx,paint)
         val nav=listOf(Triple(134f,1705f,200f),Triple(489f,1742f,126f),Triple(817f,1742f,126f))

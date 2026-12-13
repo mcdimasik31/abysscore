@@ -139,8 +139,9 @@ export class SubscriptionStore {
          AND (s.owner_user_id=$1 OR EXISTS(SELECT 1 FROM subscription_devices member
            WHERE member.subscription_id=s.id AND member.user_id=$1 AND member.revoked_at IS NULL))
        ORDER BY (d.id IS NOT NULL) DESC,s.starts_at DESC,s.id LIMIT 1`, [userId,installationId]);
-    const s = result.rows[0];
+    let s = result.rows[0];
     const now = (await this.pool.query('SELECT clock_timestamp() AS now')).rows[0].now;
+    if (s && !s.lifetime && s.expires_at <= now) s = undefined;
     return { serverNow: now.toISOString(),
       validUntil: new Date(Math.min(now.getTime()+60000,s?.expires_at?.getTime() ?? Infinity)).toISOString(),
       server: { id: 'fornex-de-1', countryCode: 'DE', countryName: 'Германия', protocol: 'AmneziaWG' },

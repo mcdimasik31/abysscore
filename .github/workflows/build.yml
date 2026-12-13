@@ -112,6 +112,16 @@ jobs:
       - name: Проверить встраивание Packet Tunnel
         run: test -f ios/build-device/Build/Products/Debug-iphoneos/ABYSSCORE.app/PlugIns/PacketTunnel.appex/PacketTunnel
 
+      - name: Снять главную в iOS Simulator
+        run: python3 scripts/capture-ios-home.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ABYSSCORE-ios-home-screens
+          path: ios-previews/*.png
+          if-no-files-found: warn
+          retention-days: 7
+
   android-ui:
     name: Android — проверка экранов
     needs: android

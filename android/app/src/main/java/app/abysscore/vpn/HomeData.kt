@@ -31,7 +31,7 @@ data class HomeSnapshot(val serverNow: Long, val validUntil: Long, val receivedA
 class HomeApiException(val code: Int, message: String) : Exception(message)
 
 object HomeApi {
-    fun installationId(context: Context): String {
+    @Synchronized fun installationId(context: Context): String {
         val prefs = context.getSharedPreferences("installation", Context.MODE_PRIVATE)
         return prefs.getString("id", null) ?: UUID.randomUUID().toString().also {
             check(prefs.edit().putString("id", it).commit())
@@ -47,7 +47,21 @@ object HomeApi {
             setRequestProperty("Cache-Control", "no-cache")
         }
     }
+    private fun readJson(connection: HttpsURLConnection): JSONObject {
+        val raw = connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+            val result = StringBuilder(); val buffer = CharArray(2048)
+            while (true) {
+                val count = reader.read(buffer)
+                if (count < 0) break
+                check(result.length + count <= 16384)
+                result.append(buffer,0,count)
+            }
+            result.toString()
+        }
+        return JSONObject(raw)
+    }
     fun fetch(base: String, token: String, installationId: String): HomeSnapshot {
+        val start = SystemClock.elapsedRealtime()
         val connection = connection(base, "/v1/home")
         try {
             connection.requestMethod = "POST"; connection.doOutput = true
@@ -58,8 +72,7 @@ object HomeApi {
             val code = connection.responseCode
             if (code != 200) throw HomeApiException(code,
                 if (code == 401) "Войдите в аккаунт повторно." else "Не удалось обновить подписку. Попробуйте позже.")
-            val raw = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText().also { value -> check(value.length <= 16384) } }
-            val json = JSONObject(raw)
+            val json = readJson(connection)
             fun date(value: String) = Instant.parse(value).toEpochMilli()
             val serverTime = date(json.getString("serverNow")); val validUntil = date(json.getString("validUntil"))
             require(validUntil - serverTime in 0..60000)
@@ -71,7 +84,7 @@ object HomeApi {
                 HomeDevice(it.getString("id"), it.getString("publicKey"), it.getBoolean("entitled"), it.getBoolean("vpnReady"))
             }
             val server = json.getJSONObject("server")
-            return HomeSnapshot(serverTime, validUntil, SystemClock.elapsedRealtime(), sub, device,
+            return HomeSnapshot(serverTime, validUntil, start, sub, device,
                 server.getString("countryCode"), server.getString("countryName"), server.getString("protocol"))
         } finally { connection.disconnect() }
     }
@@ -83,8 +96,7 @@ object HomeApi {
                 try {
                     val start = SystemClock.elapsedRealtimeNanos()
                     check(connection.responseCode == 200)
-                    val data = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                    check(JSONObject(data).getString("status") == "ok")
+                    check(readJson(connection).getString("status") == "ok")
                     max(1, ((SystemClock.elapsedRealtimeNanos() - start) / 1000000).toInt())
                 } finally { connection.disconnect() }
             }

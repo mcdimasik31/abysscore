@@ -44,6 +44,7 @@ import NetworkExtension
         let configured = manager ?? NETunnelProviderManager()
         let oldProtocol = manager?.protocolConfiguration
         let oldReference = (oldProtocol as? NETunnelProviderProtocol)?.passwordReference
+        let oldAuthorization = (oldProtocol as? NETunnelProviderProtocol)?.providerConfiguration?["authorizationReference"] as? Data
         defer { busy = false }
         do {
             guard data.count <= 65536, let raw = String(data: data, encoding: .utf8) else { throw VpnFailure.profile }
@@ -61,6 +62,7 @@ import NetworkExtension
             preferencesSaved = true
             manager = configured; hasProfile = true; status = "Личный профиль сохранён"
             if let oldReference { try? VpnSecrets.remove(reference: oldReference) }
+            if let oldAuthorization { try? VpnSecrets.remove(reference: oldAuthorization) }
             // Once preferences are committed, retain their Keychain reference even if reload fails.
             try await configured.loadFromPreferences()
         } catch {
@@ -70,6 +72,45 @@ import NetworkExtension
             }
             errorMessage = (error as? VpnFailure)?.localizedDescription ?? VpnFailure.permission.localizedDescription
         }
+    }
+    func connectAuthorized(token: String, installationId: String) async {
+        #if targetEnvironment(simulator)
+        errorMessage = VpnFailure.device.localizedDescription
+        #else
+        guard !busy, !running, let manager,
+              let proto = manager.protocolConfiguration as? NETunnelProviderProtocol,
+              let reference = proto.passwordReference else {
+            errorMessage = HomeFailure.profile.localizedDescription; return
+        }
+        busy = true; errorMessage = nil
+        var newReference: Data?
+        var saved = false
+        let old = manager.protocolConfiguration
+        let oldAuthorization = proto.providerConfiguration?["authorizationReference"] as? Data
+        defer { busy = false }
+        do {
+            let profile = try VpnProfile.parse(VpnSecrets.load(reference: reference))
+            let confirmation = try await HomeTransport.snapshot(base: HomeTransport.configuredBase, token: token, installation: installationId)
+            guard confirmation.permits(publicKey: profile.interface.privateKey.publicKey.base64Key) else { throw HomeFailure.notEntitled }
+            let authorization = HomeAuthorization(baseURL: HomeTransport.configuredBase, token: token, installationId: installationId)
+            let raw = String(decoding: try JSONEncoder().encode(authorization), as: UTF8.self)
+            let authReference = try VpnSecrets.save(raw); newReference = authReference
+            guard let configured = proto.copy() as? NETunnelProviderProtocol else { throw HomeFailure.profile }
+            configured.providerConfiguration = ["authorizationReference": authReference]
+            manager.protocolConfiguration = configured
+            try await manager.saveToPreferences(); saved = true
+            if let oldAuthorization { try? VpnSecrets.remove(reference: oldAuthorization) }
+            try await manager.loadFromPreferences()
+            busy = false
+            connect()
+        } catch {
+            if !saved {
+                if let newReference { try? VpnSecrets.remove(reference: newReference) }
+                manager.protocolConfiguration = old
+            }
+            errorMessage = (error as? LocalizedError)?.errorDescription ?? HomeFailure.unavailable.localizedDescription
+        }
+        #endif
     }
     func connect() {
         #if targetEnvironment(simulator)
