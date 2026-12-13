@@ -26,7 +26,7 @@ export function securityCategory(route){
  if(route==='/v1/auth/register')return 'register';
  if(route==='/v1/auth/recover')return 'recover';
  if(route==='/v1/auth/refresh')return 'refresh';
- if(route==='/v1/access/activate')return 'activation';
+ if(route==='/v1/access/activate'||route==='/v1/access/invitations/redeem')return 'activation';
  if(route?.startsWith('/v1/access/')||route?.startsWith('/v1/vpn/'))return 'device';
  if(route?.startsWith('/v1/agent/'))return 'node';
  if(route?.startsWith('/v1/admin/'))return 'admin';

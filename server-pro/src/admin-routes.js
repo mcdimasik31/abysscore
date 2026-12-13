@@ -145,7 +145,8 @@ export function registerAdminRoutes(app,pool,{authenticate,passwordWork,factor,s
         await client.query('UPDATE accounts SET disabled=true WHERE id=$1',[targetId]);
         await client.query('UPDATE vpn_managed_peers SET revoked=true,confirmed_state=NULL,confirmed_at=NULL WHERE request_id IN (SELECT id FROM vpn_enrollment_requests WHERE account_id=$1) AND NOT revoked',[targetId]);
         await client.query('DELETE FROM vpn_enrollment_requests WHERE account_id=$1',[targetId]);
-        await client.query('DELETE FROM vpn_access_devices WHERE account_id=$1',[targetId]);
+        await client.query('DELETE FROM vpn_access_devices WHERE account_id=$1 OR recipient_account_id=$1',[targetId]);
+        await client.query('UPDATE vpn_device_invitations SET revoked_at=now() WHERE owner_account_id=$1 AND consumed_at IS NULL AND revoked_at IS NULL',[targetId]);
         await client.query('DELETE FROM vpn_access_keys WHERE account_id=$1',[targetId]);
       }else if(action==='unblock'){
         await client.query('UPDATE accounts SET disabled=false WHERE id=$1',[targetId]);
