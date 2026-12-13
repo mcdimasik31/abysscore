@@ -42,8 +42,10 @@ export class PostgresStore extends SubscriptionStore {
     try {
       await db.query('BEGIN');
       const p=(await db.query('SELECT *,expires_at>clock_timestamp() AS valid FROM pending_registrations WHERE id_hash=$1 FOR UPDATE',[idHash])).rows[0];
+      // Re-read the clock after acquiring the row lock: waiting never extends the 15-minute TTL.
+      const valid=p && (await db.query('SELECT $1::timestamptz>clock_timestamp() AS valid',[p.expires_at])).rows[0].valid;
       let state='expired',user;
-      if(p && p.valid && p.attempts<5) {
+      if(p && valid && p.attempts<5) {
         if(!timingSafeEqual(Buffer.from(p.code_hash,'hex'),Buffer.from(codeHash,'hex'))) {
           await db.query('UPDATE pending_registrations SET attempts=attempts+1 WHERE id_hash=$1',[idHash]);
           state=p.attempts===4?'locked':'invalid';

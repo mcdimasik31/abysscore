@@ -57,6 +57,18 @@ test('PostgreSQL: код, транзакция аккаунта и сессии,
       assert.equal((await req('/v1/auth/verify-email',p)).status,410);
     }
   });
+  await t.test('ожидание блокировки не продлевает срок кода',async()=>{
+    const p=await begin({email:'waiting@example.com',username:'WaitingUser'});
+    const lock=await pool.connect();
+    try {
+      await lock.query('BEGIN');
+      await lock.query("UPDATE pending_registrations SET expires_at=clock_timestamp()+interval '100 milliseconds' WHERE id_hash=$1",[digest(p.verificationId)]);
+      const checking=req('/v1/auth/verify-email',p);
+      await new Promise(r=>setTimeout(r,250));
+      await lock.query('COMMIT');
+      assert.equal((await checking).status,410);
+    } finally {await lock.query('ROLLBACK');lock.release();}
+  });
   await t.test('пять ошибок при гонке расходуют общий лимит, правильный код затем запрещён',async()=>{
     const p=await begin({email:'lock@example.com',username:'LockedUser'});
     const code=p.code==='000000'?'999999':'000000';
