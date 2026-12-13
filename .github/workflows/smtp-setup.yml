@@ -24,3 +24,5 @@ jobs:
         run: python scripts/test-server-pro-email.py
       - name: Проверить установку и откат почтового модуля
         run: python scripts/test-install-server-pro-email.py
+      - name: Проверить включение почты и согласованное правило пароля
+        run: python scripts/test-activate-server-pro-email.py
