@@ -10,12 +10,13 @@ import Foundation
     @Published var pingMs: Int?
     @Published var pulse = 0
     let username: String
+    let accountID:String
     private let token: String
     private var installation: String?
     private var measuring = false
     private(set) var isPreview = false
     var purchaseRequired: Bool { reply.map { !$0.active } ?? false }
-    init(session: AuthReply) { token=session.token ?? ""; username=session.user.username }
+    init(session: AuthReply) { token=session.token ?? ""; username=session.user.username;accountID=session.account.id ?? "" }
     #if DEBUG
     convenience init(previewSubscribed: Bool) {
         self.init(session:AuthReply(user:AuthUser(username:"Предпросмотр"),token:nil))
@@ -40,7 +41,7 @@ import Foundation
                 state=try await HomeTransport.snapshot(base:HomeTransport.configuredBase,token:AuthApi.access(force:true,rejected:first),installation:id)
             }
             try Task.checkCancellation()
-            reply=state; loadingError=nil
+            reply=try await DeviceAccess.withCurrent(accountID,state); loadingError=nil
         } catch is CancellationError {
         } catch {
             if !Task.isCancelled {

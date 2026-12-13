@@ -101,4 +101,11 @@ for login in (False,True):
         bounds=[list(map(int,re.findall(r'\d+',n.get('bounds')))) for n in fields]
         assert len({(b[0],b[2]) for b in bounds})==1,(scenario,bounds)
         capture(scenario+('-dark' if dark else '-light'))
-print('Home gate, aligned auth fields, six-digit input and read-only previews: OK')
+for dark in (False,True):
+    adb('shell','am','force-stop','app.abysscore.vpn')
+    adb('shell','am','start','-n','app.abysscore.vpn/.HomePreviewActivity','--es','scenario','devices','--ez','dark',str(dark).lower())
+    xml=wait_for('Занято 2 из 10')
+    root=ET.fromstring(xml)
+    assert any(n.get('text')=='Создать приглашение' and n.get('enabled')=='false' for n in root.iter('node')) or any(n.get('text')=='Перевыпустить ключ' and n.get('enabled')=='false' for n in root.iter('node'))
+    capture('devices'+('-dark' if dark else '-light'))
+print('Home gate, aligned auth fields, six-digit input and read-only device previews: OK')

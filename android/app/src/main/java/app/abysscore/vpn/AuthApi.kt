@@ -45,6 +45,12 @@ object AuthApi {
         }
     }
     @Synchronized fun saved():AuthReply?=current
+    @Synchronized internal fun <T> forAccount(base:String,account:String,work:(String)->T):T {
+        if(current?.accountId!=account)throw AuthApiException(401,"session_changed")
+        val token=access(base)
+        if(current?.accountId!=account)throw AuthApiException(401,"session_changed")
+        return work(token) // No automatic replay of a mutation.
+    }
     private fun save(base:String,value:AuthReply) {
         check(base.trimEnd('/')==configuredBase && context!=null)
         AuthSessionStore.save(requireNotNull(context),configuredBase,value)
