@@ -1,0 +1,9 @@
+node_modules/
+.env
+.env.*
+!.env.example
+coverage/
+
+# Python runtime cache from SERVER PRO collector
+__pycache__/
+*.pyc

@@ -1,0 +1,10 @@
+# Optional override: use with compose.yaml (preserve any existing local overrides).
+services:
+  api:
+    volumes:
+      - type: bind
+        source: /var/lib/abysscore/metrics
+        target: /run/abysscore-metrics
+        read_only: true
+        bind:
+          create_host_path: false

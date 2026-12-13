@@ -1,0 +1,14 @@
+# Example: root-owned reviewed code under /opt/abysscore. No Docker permissions.
+[Unit]
+Description=ABYSSCORE local readiness probe
+
+[Service]
+Type=oneshot
+DynamicUser=true
+ExecStart=/bin/bash /opt/abysscore/backend/ops/probe-local.sh 8080
+TimeoutStartSec=25
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6

@@ -1,0 +1,11 @@
+[Unit]
+Description=ABYSSCORE fixed-purpose backup worker
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=root
+UMask=0077
+ExecStart=/usr/bin/python3 /opt/abysscore/backend/ops/server-pro/backup-worker.py
+TimeoutStartSec=25min

@@ -1,0 +1,2 @@
+ALTER TABLE admin_audit DROP CONSTRAINT IF EXISTS admin_audit_action_check;
+ALTER TABLE admin_audit ADD CONSTRAINT admin_audit_action_check CHECK(action IN ('bootstrap','block','unblock','grant_admin','remove_admin','revoke_sessions','node_pause','node_resume','node_maintenance','node_end_maintenance','node_disable','node_enable','revoke_vpn_key','set_vpn_limit','grant_subscription','cancel_subscription','create_promotion','disable_promotion','set_price','confirm_order','node_rotate_token'));

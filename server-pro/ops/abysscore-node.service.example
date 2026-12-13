@@ -1,0 +1,32 @@
+# Example only. Operator must prepare exclusive interface, reviewed code, root-owned environment.
+[Unit]
+Description=ABYSSCORE dedicated WireGuard node agent
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/etc/abysscore/node.env
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/abysscore/backend
+EnvironmentFile=/etc/abysscore/node.env
+RuntimeDirectory=abysscore
+RuntimeDirectoryMode=0700
+ExecStart=/usr/bin/flock -n /run/abysscore/agent.lock /usr/bin/node /opt/abysscore/backend/src/node-agent.js
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=45
+KillMode=control-group
+NoNewPrivileges=true
+CapabilityBoundingSet=CAP_NET_ADMIN
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

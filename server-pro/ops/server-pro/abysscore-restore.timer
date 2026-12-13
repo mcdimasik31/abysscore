@@ -1,0 +1,10 @@
+[Unit]
+Description=ABYSSCORE optional weekly restore verification
+
+[Timer]
+OnCalendar=Sun *-*-* 04:00:00
+RandomizedDelaySec=15min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

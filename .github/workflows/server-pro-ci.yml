@@ -1,0 +1,67 @@
+name: Проверка SERVER PRO
+on:
+  push:
+    branches: [main, 'sync/server-pro-20261213']
+    paths: ['server-pro/**', '.github/workflows/server-pro-ci.yml']
+  pull_request:
+    paths: ['server-pro/**', '.github/workflows/server-pro-ci.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  server-pro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: server-pro
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: abysscore_test
+          POSTGRES_PASSWORD: local-ci-only-password
+          POSTGRES_DB: abysscore_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U abysscore_test -d abysscore_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://abysscore_test:local-ci-only-password@127.0.0.1:5432/abysscore_test
+      MFA_ENCRYPTION_KEY: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+      ABYSSCORE_EMAIL_REGISTRATION: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Установить зависимости из lockfile
+        run: npm ci --no-audit --no-fund
+      - name: Проверить 23 миграции и повторное применение
+        run: |
+          npm run migrate
+          npm run migrate
+      - name: Запустить полный набор серверных тестов без пропусков
+        shell: bash
+        run: |
+          set -o pipefail
+          node --test --test-concurrency=1 --test-reporter=tap | tee "$RUNNER_TEMP/server-pro-tests.tap"
+          python3 - "$RUNNER_TEMP/server-pro-tests.tap" <<'PYTEST'
+          import re, sys
+          from pathlib import Path
+          report = Path(sys.argv[1]).read_text()
+          def count(name):
+              values = re.findall(r'^# ' + name + r' (\d+)\s*$', report, re.M)
+              if len(values) != 1:
+                  raise SystemExit('Missing or ambiguous TAP summary: ' + name)
+              return int(values[0])
+          assert count('tests') >= 82
+          assert count('pass') == count('tests')
+          assert count('fail') == count('skipped') == count('cancelled') == 0
+          PYTEST
+      - name: Проверить сборку образа без запуска на VPS
+        run: docker build -t abysscore-server-pro-ci .
