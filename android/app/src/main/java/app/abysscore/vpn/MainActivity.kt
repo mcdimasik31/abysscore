@@ -71,6 +71,7 @@ class MainActivity : Activity() {
         home?.permissionResult(code,results.firstOrNull()==android.content.pm.PackageManager.PERMISSION_GRANTED)
     }
     override fun onResume() { super.onResume(); home?.resume() }
+    override fun onPause() { home?.pause();super.onPause() }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)

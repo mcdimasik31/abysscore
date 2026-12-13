@@ -33,7 +33,7 @@ struct HomeView: View {
                             powerLabel:vpn.running && !model.isPreview ? (vpn.stats.handshake>0 ? "Выключить":"Подключение…"):"Включить",
                             preview:model.isPreview,power:{ Task { await model.connect(vpn) } },
                             theme:{ changeTheme() },
-                            refresh:{ Task { await model.refresh() } },latency:{ Task { await model.measurePing() } },
+                            refresh:{ Task { await model.refresh();await model.measurePing() } },latency:{ Task { await model.measurePing() } },
                             profile:{ page="profile" },settings:{ page="settings" })
                         if model.refreshing || model.loadingError != nil {
                             Text(model.refreshing ? "Обновление подписки…":model.loadingError ?? "")
@@ -58,14 +58,14 @@ struct HomeView: View {
                 await model.refresh(); await model.measurePing()
                 while !Task.isCancelled {
                     do { try await Task.sleep(nanoseconds:30_000_000_000) } catch { break }
-                    await model.refresh()
+                    await model.refresh();await model.measurePing()
                 }
             }
             .onReceive(Timer.publish(every:1,on:.main,in:.common).autoconnect()) { _ in
                 model.pulse += 1
                 if model.purchaseRequired && vpn.running && !model.isPreview { model.connectionRequested=false;vpn.disconnect() }
             }
-            .onChange(of:scenePhase) { phase in if phase == .active { Task { await model.refresh() } } }
+            .onChange(of:scenePhase) { phase in if phase == .active { Task { await model.refresh();await model.measurePing() } } }
             .onChange(of:model.reauthenticate) { value in if value { model.connectionRequested=false;vpn.disconnect();signedOut() } }
             .onChange(of:vpn.running) { running in
                 if !running && model.connectionRequested && !model.purchaseRequired && !model.isPreview {

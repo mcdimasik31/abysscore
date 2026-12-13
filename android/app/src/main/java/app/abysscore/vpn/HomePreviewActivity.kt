@@ -41,6 +41,8 @@ class HomePreviewActivity:Activity() {
         } } else window.decorView.systemUiVisibility=View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
     }
     private fun back() { if(home?.handleBack()!=true) { if(home!=null)gallery() else finish() } }
+    override fun onResume() { super.onResume();home?.resume() }
+    override fun onPause() { home?.pause();super.onPause() }
     @Deprecated("Legacy navigation") override fun onBackPressed() { back() }
     override fun onDestroy() { home?.dispose();super.onDestroy() }
 }

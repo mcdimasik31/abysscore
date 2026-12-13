@@ -121,7 +121,12 @@ class HomeView(private val activity: Activity, private val session: AuthReply?, 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); handler.post(pulse); if(!preview) { refresh(); measurePing() } }
     override fun onDetachedFromWindow() { handler.removeCallbacks(pulse); super.onDetachedFromWindow() }
     fun dispose() { disposed=true; handler.removeCallbacksAndMessages(null); network.shutdownNow(); backdrop.setImageDrawable(null) }
-    fun resume() { if(!preview)refresh() }
+    fun pause() { handler.removeCallbacks(pulse) }
+    fun resume() {
+        if(disposed)return
+        handler.removeCallbacks(pulse);handler.post(pulse)
+        if(!preview) { refresh();measurePing() }
+    }
     fun handleBack(): Boolean {
         if(page!=null) { page=null; update(); return true }
         return gateVisible
@@ -172,7 +177,7 @@ class HomeView(private val activity: Activity, private val session: AuthReply?, 
             handler.post {
                 if(disposed)return@post
                 refreshing=false
-                result.onSuccess { snapshot=it; errorLabel.text=""; update() }.onFailure {
+                result.onSuccess { snapshot=it; errorLabel.text=""; update();measurePing() }.onFailure {
                     errorLabel.text="Не удалось обновить подписку. Нажмите ↻ для повтора."
                     if(it is HomeApiException && it.code==401) { stopVpn(); signedOut() }
                 }

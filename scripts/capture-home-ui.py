@@ -14,9 +14,15 @@ def hierarchy():
     adb('shell','uiautomator','dump','/sdcard/abysscore-ui.xml')
     return adb('exec-out','cat','/sdcard/abysscore-ui.xml').decode('utf8')
 def wait_for(value):
-    for _ in range(12):
-        xml=hierarchy()
-        root=ET.fromstring(xml)
+    xml=''
+    for _ in range(24):
+        try:
+            xml=hierarchy()
+            root=ET.fromstring(xml)
+        except (ET.ParseError, subprocess.CalledProcessError):
+            # Window transitions can briefly expose no accessibility root.
+            time.sleep(0.5)
+            continue
         # A fresh emulator displays Android's one-time immersive-mode tutorial above the app.
         if any(node.get('resource-id')=='android:id/immersive_cling_title' for node in root.iter('node')):
             button=next(node for node in root.iter('node') if node.get('resource-id')=='android:id/ok')
