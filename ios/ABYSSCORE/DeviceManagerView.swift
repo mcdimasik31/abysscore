@@ -8,6 +8,7 @@ struct DeviceManagerView:View {
     @State private var local:LocalDevice?
     @State private var secret:String?
     @State private var notice=""
+    @State private var profileStatus="VPN-профиль ещё не проверен."
     @State private var busy=false
     @State private var visible=true
     @State private var worker:Task<Void,Never>?
@@ -33,6 +34,14 @@ struct DeviceManagerView:View {
                         Text("Моя подписка").font(.manrope(size:18,weight:.bold))
                         Text("Занято \(info.devices.count) из \(info.deviceLimit) · Свободно \(max(0,info.deviceLimit-info.devices.count))")
                         Text(local == nil ? "Это устройство: не активировано":"Это устройство: активировано").font(.manrope(size:15,weight:.semibold))
+                    }
+                    card{
+                        Text("Персональный VPN-профиль").font(.manrope(size:18,weight:.bold))
+                        Text(profileStatus)
+                        if local != nil{
+                            action("Запросить VPN-профиль"){mutate{profileStatus=try await ManagedVpnProfile.inspect(accountID,create:true);return nil}}
+                            action("Проверить VPN-профиль"){mutate{profileStatus=try await ManagedVpnProfile.inspect(accountID,create:false);return nil}}
+                        }else{Text("Активируйте устройство перед запросом профиля.")}
                     }
                     if let secret {
                         card {

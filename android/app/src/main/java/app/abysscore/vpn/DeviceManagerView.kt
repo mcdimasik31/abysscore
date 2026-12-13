@@ -30,6 +30,7 @@ internal class DeviceManagerView(private val host:Activity,private val base:Stri
     private var local:JSONObject?=null
     private var secret:String?=null
     private var notice=""
+    @Volatile private var profileStatus="VPN-профиль ещё не проверен."
     private var loaded=false
     private var previewLoaded=false
     private fun dp(n:Int)=(n*resources.displayMetrics.density).roundToInt()
@@ -67,6 +68,12 @@ internal class DeviceManagerView(private val host:Activity,private val base:Stri
             }
             button("Скрыть код",c){secret=null;render()}
         }
+        val profile=card();label("Персональный VPN-профиль",18f,true,profile)
+        label(profileStatus,parent=profile)
+        if(local!=null){
+            button("Запросить VPN-профиль",profile){mutate{profileStatus=ManagedVpnProfile.inspect(host,base,account,true);null}}
+            button("Проверить VPN-профиль",profile){mutate{profileStatus=ManagedVpnProfile.inspect(host,base,account,false);null}}
+        }else label("Активируйте устройство перед запросом профиля.",parent=profile)
         val controls=card()
         label(if(info.optBoolean("hasKey"))"Ключ доступа · формат ${info.optInt("keyVersion")}" else "Ключ ещё не создан",16f,true,controls)
         if(limit>0){

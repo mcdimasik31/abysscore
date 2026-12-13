@@ -80,6 +80,11 @@ enum DeviceAccess {
         let token=try await AuthApi.access(expectedAccount:account)
         return try await request(path,method:method,authorization:"Bearer "+token,body:body)
     }
+    static func device(_ account:String,_ path:String,method:String="GET",body:[String:String]?=nil)async throws->Data {
+        _=try await AuthApi.access(expectedAccount:account)
+        guard let secret=try DeviceTokenStore.load(account) else{throw AuthError.api(401,"device_revoked")}
+        return try await request(path,method:method,authorization:"Device "+secret,body:body)
+    }
     static func current(_ account:String)async throws->LocalDevice? {
         guard let secret=try DeviceTokenStore.load(account) else{return nil}
         do {
