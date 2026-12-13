@@ -16,8 +16,13 @@ def hierarchy():
 def wait_for(value):
     for _ in range(12):
         xml=hierarchy()
-        if value in xml:return xml
+        root=ET.fromstring(xml)
+        if any(value in (node.get('content-desc','')+' '+node.get('text','')) for node in root.iter('node')):return xml
         time.sleep(0.5)
+    capture('failure')
+    (out/'failure.xml').write_text(xml,encoding='utf8')
+    print(xml,flush=True)
+    print(adb('logcat','-d','-s','AndroidRuntime:E').decode('utf8',errors='replace')[-16000:],flush=True)
     raise AssertionError('Expected UI content: '+value)
 def tap(xml,description):
     node=next(node for node in ET.fromstring(xml).iter('node') if node.get('content-desc')==description or node.get('text')==description)
@@ -33,6 +38,8 @@ for subscribed in (True,False):
         adb('shell','am','force-stop','app.abysscore.vpn')
         adb('shell','am','start','-n','app.abysscore.vpn/.HomePreviewActivity',
             '--es','scenario','active' if subscribed else 'empty','--ez','dark',str(dark).lower())
+        time.sleep(2)
+        capture(name)
         xml=wait_for('Включить VPN' if subscribed else 'Купить подписку')
         time.sleep(0.7)
         capture(name)

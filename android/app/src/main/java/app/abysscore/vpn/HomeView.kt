@@ -30,6 +30,7 @@ class HomeView(private val activity: Activity, private val session: AuthReply?, 
     private var page: String?=null
     private var gateVisible=false
     private var pendingConnect=false
+    private var lastVpnState="Отключено"
     private val artwork=HomeArtwork(activity)
     private val board=object:FrameLayout(activity) {
         override fun onLayout(changed: Boolean,l: Int,t: Int,r: Int,b: Int) {
@@ -52,7 +53,8 @@ class HomeView(private val activity: Activity, private val session: AuthReply?, 
     private val overlay=FrameLayout(activity).apply { isClickable=true; isFocusableInTouchMode=true; visibility=GONE }
     private val gateArtwork=SubscriptionGateArtwork(activity)
     private val pageView=LinearLayout(activity).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER; visibility=GONE }
-    private val errorLabel=TextView(activity).apply { textSize=13f; gravity=Gravity.CENTER; setPadding(12,0,12,0) }
+    private val errorLabel=TextView(activity).apply { textSize=13f; gravity=Gravity.CENTER; setPadding(12,0,12,0)
+        accessibilityLiveRegion=ACCESSIBILITY_LIVE_REGION_POLITE }
     private val buy=hit("Купить подписку") { showPage("purchase") }
     private val power=hit("Включить VPN") { power() }
     private val pulse=object:Runnable {
@@ -129,6 +131,11 @@ class HomeView(private val activity: Activity, private val session: AuthReply?, 
         val active=snapshot?.active(elapsed)==true
         artwork.dark=dark; artwork.snapshot=snapshot; artwork.pingMs=ping; artwork.preview=preview
         val runtime=VpnRuntime.snapshot
+        if(!preview && runtime.state!=lastVpnState) {
+            lastVpnState=runtime.state
+            if(runtime.state.startsWith("Не ") || runtime.state.startsWith("Ошибка") || runtime.state.startsWith("Войдите") || runtime.state.startsWith("Подписка"))
+                errorLabel.text=runtime.state
+        }
         artwork.powerLabel=if(!preview && runtime.running) { if(runtime.handshake>0)"Выключить" else "Подключение…" } else "Включить"
         power.contentDescription=if(!preview && runtime.running)"Отключить VPN" else "Включить VPN"
         artwork.contentDescription="Подписка: ${snapshot?.subscription?.plan ?: "не загружена"}. Срок: ${snapshot?.remaining(elapsed) ?: "не загружен"}. Германия. ${ping?.let { "$it миллисекунд" } ?: "Задержка не измерена"}."
@@ -140,7 +147,13 @@ class HomeView(private val activity: Activity, private val session: AuthReply?, 
         if(page!=null) { scroll.visibility=GONE; overlay.visibility=GONE; backdrop.visibility=GONE; pageView.visibility=VISIBLE; return }
         pageView.visibility=GONE; scroll.visibility=VISIBLE
         val gate=snapshot!=null && !active
+        val reveal=gate && overlay.visibility!=VISIBLE
         overlay.visibility=if(gate)VISIBLE else GONE
+        if(reveal) {
+            gateArtwork.animate().cancel()
+            gateArtwork.alpha=0f;gateArtwork.scaleX=0.96f;gateArtwork.scaleY=0.96f
+            gateArtwork.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(220).start()
+        }
         if(gate!=gateVisible) {
             gateVisible=gate; overlay.visibility=if(gate)VISIBLE else GONE
             scroll.importantForAccessibility=if(gate)IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO

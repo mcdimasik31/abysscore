@@ -6,6 +6,7 @@ struct HomeView: View {
     @AppStorage("appearance") private var appearance="system"
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var page: String?
     @State private var previewDark = false
     private let signedOut: ()->Void
@@ -43,10 +44,12 @@ struct HomeView: View {
                         .allowsHitTesting(!model.purchaseRequired).accessibilityHidden(model.purchaseRequired)
                     if model.purchaseRequired {
                         SubscriptionGate(dark:dark) { page="purchase" }
+                            .transition(reduceMotion ? .opacity:.scale(scale:0.96).combined(with:.opacity))
                     }
                 }
             }
         }.foregroundStyle(ink).background(paper).buttonStyle(.plain)
+            .animation(.easeOut(duration:reduceMotion ? 0.12:0.22),value:model.purchaseRequired)
             .ignoresSafeArea().statusBarHidden(true).persistentSystemOverlays(.hidden)
             .interactiveDismissDisabled(true)
             .preferredColorScheme(model.isPreview ? (previewDark ? .dark:.light) : (appearance == "dark" ? .dark : appearance == "light" ? .light : nil))
@@ -60,10 +63,15 @@ struct HomeView: View {
             }
             .onReceive(Timer.publish(every:1,on:.main,in:.common).autoconnect()) { _ in
                 model.pulse += 1
-                if model.purchaseRequired && vpn.running && !model.isPreview { vpn.disconnect() }
+                if model.purchaseRequired && vpn.running && !model.isPreview { model.connectionRequested=false;vpn.disconnect() }
             }
             .onChange(of:scenePhase) { phase in if phase == .active { Task { await model.refresh() } } }
-            .onChange(of:model.reauthenticate) { value in if value { vpn.disconnect();signedOut() } }
+            .onChange(of:model.reauthenticate) { value in if value { model.connectionRequested=false;vpn.disconnect();signedOut() } }
+            .onChange(of:vpn.running) { running in
+                if !running && model.connectionRequested && !model.purchaseRequired && !model.isPreview {
+                    model.connectionRequested=false;model.message="Не удалось сохранить VPN-соединение. Попробуйте подключиться снова."
+                }
+            }
             .alert("ABYSSCORE",isPresented:Binding(get:{model.message != nil},set:{ if !$0 { model.message=nil } })) {
                 Button("Понятно",role:.cancel) { model.message=nil }
             } message: { Text(model.message ?? "") }

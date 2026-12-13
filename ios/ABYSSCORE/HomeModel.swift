@@ -6,6 +6,7 @@ import Foundation
     @Published var loadingError: String?
     @Published var message: String?
     @Published var reauthenticate = false
+    @Published var connectionRequested = false
     @Published var pingMs: Int?
     @Published var pulse = 0
     let username: String
@@ -51,7 +52,7 @@ import Foundation
     }
     func connect(_ vpn: VpnController) async {
         if isPreview { message="Предпросмотр. Подключение VPN недоступно."; return }
-        if vpn.running { vpn.disconnect(); return }
+        if vpn.running { connectionRequested=false; vpn.disconnect(); return }
         guard let reply else { await refresh(); return }
         guard reply.active else { return }
         guard reply.fresh else { await refresh(); message="Обновите подписку перед подключением."; return }
@@ -59,11 +60,13 @@ import Foundation
         guard device.entitled && device.vpnReady else { message=HomeFailure.profile.localizedDescription; return }
         do {
             let id=try installation ?? InstallationIdentity.load(); installation=id
+            connectionRequested=true
             await vpn.connectAuthorized(token:token,installationId:id)
-            if let error=vpn.errorMessage { message=error }
+            if let error=vpn.errorMessage { connectionRequested=false;message=error }
         } catch { message=HomeFailure.profile.localizedDescription }
     }
     func logout() async -> Bool {
+        connectionRequested=false
         guard !isPreview else { return true }
         do { try await AuthApi.logout(token:token); return true }
         catch { message="Не удалось выйти. Попробуйте позже."; return false }
