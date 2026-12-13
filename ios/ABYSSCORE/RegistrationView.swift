@@ -4,6 +4,7 @@ struct RegistrationView: View {
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage("appearance") private var appearance = "system"
     @State private var showVpn = false
+    @State private var showPasswordRecovery = false
     @State private var email = ""
     @State private var username = ""
     @State private var password = ""
@@ -34,6 +35,11 @@ struct RegistrationView: View {
         .textInputAutocapitalization(.never).autocorrectionDisabled()
         .onDisappear { action?.cancel() }
         .sheet(isPresented: $showVpn) { VpnDiagnosticsView() }
+        .alert("Восстановление пароля", isPresented: $showPasswordRecovery) {
+            Button("Понятно", role: .cancel) { }
+        } message: {
+            Text("Восстановление пароля по email пока недоступно.")
+        }
     }
     private var header: some View {
         VStack(spacing: 0) {
@@ -46,19 +52,18 @@ struct RegistrationView: View {
                 .accessibilityLabel(dark ? "Включить светлую тему" : "Включить тёмную тему")
                 .disabled(busy)
             }.padding(.horizontal, 16)
-            Color.clear.frame(height: 30)
-            LogoMark(color: ink).frame(width: 110, height: 85)
-            Text(session != nil ? "ABYSSCORE" : login ? "ВХОД" : "РЕГИСТРАЦИЯ")
-                .font(.system(size: 26, weight: .bold)).frame(height: 64)
+            Color.clear.frame(height: login ? 25 : 30)
+            LogoMark(color: ink).frame(width: login ? 102 : 110, height: login ? 79 : 85)
+            Text(session != nil ? "ABYSSCORE" : login ? "АВТОРИЗАЦИЯ" : "РЕГИСТРАЦИЯ")
+                .font(.system(size: login ? 24 : 26, weight: .bold))
+                .lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 20)
+                .frame(height: login ? 32 : 64).padding(.top, login ? 18 : 0)
                 .accessibilityAddTraits(.isHeader)
-            Color.clear.frame(height: 24)
+            Color.clear.frame(height: login ? 28 : 24)
         }
     }
     private var form: some View {
         VStack(spacing: 0) {
-            #if DEBUG
-            Button("Проверить VPN") { showVpn = true }.frame(minHeight: 48)
-            #endif
             if !notice.isEmpty {
                 Text(notice).font(.system(size: 14))
                     .multilineTextAlignment(.center).padding(.bottom, 12)
@@ -70,6 +75,10 @@ struct RegistrationView: View {
             } else {
                 inputFields
             }
+            #if DEBUG
+            Button("Проверить VPN") { showVpn = true }
+                .frame(minHeight: 48).padding(.top, 24)
+            #endif
         }
     }
     private var inputFields: some View {
@@ -80,25 +89,49 @@ struct RegistrationView: View {
                     .keyboardType(.emailAddress).textContentType(.emailAddress)
                     .focused($focus, equals: .email).submitLabel(.next)
                     .onSubmit { focus = .username }
-                    .modifier(AuthFieldStyle(paper: fieldColor, ink: ink))
+                    .modifier(AuthFieldStyle(paper: fieldColor, ink: ink, compact: login))
             }
-            fieldLabel(login ? "Email или логин" : "Придумайте логин", symbol: "person.fill")
-            TextField(login ? "Укажите email или логин" : "Укажите желаемый логин", text: $username)
+            fieldLabel(login ? "Логин" : "Придумайте логин", symbol: "person.fill")
+            TextField(login ? "Укажите свой логин или email" : "Укажите желаемый логин", text: $username)
+                .keyboardType(login ? .emailAddress : .asciiCapable)
                 .textContentType(.username).focused($focus, equals: .username)
                 .submitLabel(.next).onSubmit { focus = .password }
-                .modifier(AuthFieldStyle(paper: fieldColor, ink: ink))
-            fieldLabel(login ? "Введите пароль" : "Придумайте пароль", symbol: "lock.fill")
-            SecureField(login ? "Укажите пароль" : "Укажите пароль от 8 символов", text: $password)
+                .modifier(AuthFieldStyle(paper: fieldColor, ink: ink, compact: login))
+            fieldLabel(login ? "Пароль" : "Придумайте пароль", symbol: "lock.fill")
+            SecureField(login ? "Введите свой пароль" : "Укажите пароль от 8 символов", text: $password)
                 .textContentType(login ? .password : .newPassword)
                 .focused($focus, equals: .password).submitLabel(.go)
                 .onSubmit { submit() }
-                .modifier(AuthFieldStyle(paper: fieldColor, ink: ink))
-            Button(login ? "Создать аккаунт" : "Уже есть аккаунт?") {
-                login.toggle(); password = ""; notice = ""; focus = nil
-            }.font(.system(size: 15)).frame(minHeight: 48)
+                .modifier(AuthFieldStyle(paper: fieldColor, ink: ink, compact: login))
+            if login {
+                HStack(alignment: .top, spacing: 8) {
+                    Button { showPasswordRecovery = true } label: {
+                        Text("Забыли пароль?").multilineTextAlignment(.leading)
+                            .padding(.top, 4)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading)
+                            .contentShape(Rectangle())
+                    }
+                    Button { switchMode() } label: {
+                        Text("Создать аккаунт").multilineTextAlignment(.trailing)
+                            .padding(.top, 4)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .topTrailing)
+                            .contentShape(Rectangle())
+                    }
+                }.font(.system(size: 14))
+            } else {
+                Button("Уже есть аккаунт?") { switchMode() }
+                    .font(.system(size: 15)).frame(minHeight: 48)
+            }
             submitButton(busy ? "Подождите…" : login ? "Войти" : "Создать") { submit() }
-                .padding(.top, 16)
+                .padding(.top, login ? 0 : 16)
         }
+    }
+    private func switchMode() {
+        guard !busy else { return }
+        if login && username.contains("@") {
+            email = username.trimmingCharacters(in: .whitespacesAndNewlines); username = ""
+        }
+        login.toggle(); password = ""; notice = ""; focus = nil
     }
     private func fieldLabel(_ title: String, symbol: String) -> some View {
         HStack(spacing: 14) {
@@ -107,7 +140,7 @@ struct RegistrationView: View {
                 .background(ink, in: RoundedRectangle(cornerRadius: 8)).accessibilityHidden(true)
             Text(title).font(.system(size: 17))
             Spacer(minLength: 0)
-        }.frame(minHeight: 40)
+        }.frame(minHeight: login ? 32 : 40)
     }
     private func submitButton(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -170,11 +203,12 @@ struct RegistrationView: View {
 private struct AuthFieldStyle: ViewModifier {
     let paper: Color
     let ink: Color
+    let compact: Bool
     func body(content: Content) -> some View {
         content.font(.system(size: 14)).foregroundStyle(ink)
-            .padding(.horizontal, 10).frame(minHeight: 48)
+            .padding(.horizontal, 10).frame(minHeight: compact ? 44 : 48)
             .background(paper, in: RoundedRectangle(cornerRadius: 14))
-            .padding(.top, 8).padding(.bottom, 10)
+            .padding(.top, 8).padding(.bottom, compact ? 2 : 10)
     }
 }
 private struct LogoMark: View {

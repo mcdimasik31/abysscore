@@ -1,6 +1,7 @@
 package app.abysscore.vpn
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -14,6 +15,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.InputMethodManager
+import android.view.inputmethod.EditorInfo
 import android.content.Context
 import android.widget.*
 import java.util.concurrent.ExecutorService
@@ -89,7 +91,7 @@ class AuthForm(
         }
         toolbar.addView(theme, LinearLayout.LayoutParams(dp(48f), dp(48f)))
         root.addView(toolbar)
-        root.addView(Space(activity), LinearLayout.LayoutParams(1, dp(30f)))
+        root.addView(Space(activity), LinearLayout.LayoutParams(1, dp(if (login) 25f else 30f)))
         val logo = object : View(activity) {
             private val image = requireNotNull(activity.getDrawable(R.drawable.startup_logo)).mutate().apply { setTint(ink) }
             override fun onDraw(canvas: Canvas) {
@@ -100,10 +102,12 @@ class AuthForm(
                 canvas.restoreToCount(save)
             }
         }
-        root.addView(logo, LinearLayout.LayoutParams(dp(110f), dp(85f)).apply { gravity = Gravity.CENTER_HORIZONTAL })
-        root.addView(text(if (session != null) "ABYSSCORE" else if (login) "ВХОД" else "РЕГИСТРАЦИЯ", 26f, true),
-            LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(64f)))
-        root.addView(Space(activity), LinearLayout.LayoutParams(1, dp(24f)))
+        root.addView(logo, LinearLayout.LayoutParams(dp(if (login) 102f else 110f), dp(if (login) 79f else 85f)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        root.addView(text(if (session != null) "ABYSSCORE" else if (login) "АВТОРИЗАЦИЯ" else "РЕГИСТРАЦИЯ", if (login) 24f else 26f, true),
+            LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(if (login) 32f else 64f)).apply {
+                if (login) topMargin = dp(18f)
+            })
+        root.addView(Space(activity), LinearLayout.LayoutParams(1, dp(if (login) 28f else 24f)))
         val form = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         val screenWidth = resources.displayMetrics.widthPixels / resources.displayMetrics.density
         root.addView(form, LinearLayout.LayoutParams(dp(min(380f, max(240f, screenWidth * 0.67f))), LayoutParams.WRAP_CONTENT).apply {
@@ -115,41 +119,79 @@ class AuthForm(
             setPadding(0, dp(8f), 0, dp(12f))
         }
         form.addView(message)
-        if (BuildConfig.DEBUG) form.addView(action("Проверить VPN") {
-            activity.startActivity(android.content.Intent(activity, VpnDiagnosticsActivity::class.java))
-        })
         if (session != null) {
             form.addView(text("Здравствуйте, ${session!!.username}", 20f, true))
             form.addView(text("Вы вошли в аккаунт", 16f))
             form.addView(action("Выйти") { logout() })
+            addVpnCheck(form)
             return
         }
         emailField = null; usernameField = null; passwordField = null
         if (!login) emailField = field(form, "Укажите email", "Укажите почту", "email",
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, emailValue)
-        usernameField = field(form, if (login) "Email или логин" else "Придумайте логин",
-            if (login) "Укажите email или логин" else "Укажите желаемый логин", "user",
-            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, usernameValue)
-        passwordField = field(form, if (login) "Введите пароль" else "Придумайте пароль",
-            if (login) "Укажите пароль" else "Укажите пароль от 8 символов", "lock",
+        usernameField = field(form, if (login) "Логин" else "Придумайте логин",
+            if (login) "Укажите свой логин или email" else "Укажите желаемый логин", "user",
+            InputType.TYPE_CLASS_TEXT or (if (login) InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS else InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD), usernameValue)
+        passwordField = field(form, if (login) "Пароль" else "Придумайте пароль",
+            if (login) "Введите свой пароль" else "Укажите пароль от 8 символов", "lock",
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, passwordValue)
-        val switch = text(if (login) "Создать аккаунт" else "Уже есть аккаунт?", 15f).apply {
-            minHeight = dp(48f); isEnabled = !busy
-            setOnClickListener {
-                capture(); passwordValue = ""; login = !login; notice = ""; render()
+        if (login) {
+            val links = LinearLayout(activity).apply { gravity = Gravity.TOP }
+            val recovery = text("Забыли пароль?", 14f).apply {
+                minHeight = dp(44f); gravity = Gravity.TOP or Gravity.START
+                setPadding(0, dp(4f), 0, 0); isEnabled = !busy
+                setOnClickListener { showPasswordRecovery() }
             }
+            val register = text("Создать аккаунт", 14f).apply {
+                minHeight = dp(44f); gravity = Gravity.TOP or Gravity.END
+                setPadding(0, dp(4f), 0, 0); isEnabled = !busy
+                setOnClickListener { switchMode() }
+            }
+            links.addView(recovery, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            links.addView(register, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = dp(8f) })
+            form.addView(links)
+        } else {
+            form.addView(text("Уже есть аккаунт?", 15f).apply {
+                minHeight = dp(48f); isEnabled = !busy
+                setOnClickListener { switchMode() }
+            })
+            form.addView(Space(activity), LinearLayout.LayoutParams(1, dp(16f)))
         }
-        form.addView(switch)
-        form.addView(Space(activity), LinearLayout.LayoutParams(1, dp(16f)))
         form.addView(action(if (busy) "Подождите…" else if (login) "Войти" else "Создать") { submit() },
             LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, dp(48f)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        addVpnCheck(form)
+    }
+    private fun switchMode() {
+        if (busy) return
+        capture()
+        if (login && usernameValue.contains("@")) {
+            emailValue = usernameValue.trim(); usernameValue = ""
+        }
+        passwordValue = ""; login = !login; notice = ""; render()
+    }
+    private fun showPasswordRecovery() {
+        if (busy) return
+        AlertDialog.Builder(android.view.ContextThemeWrapper(activity,
+            if (dark) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert))
+            .setTitle("Восстановление пароля")
+            .setMessage("Восстановление пароля по email пока недоступно.")
+            .setPositiveButton("Понятно", null)
+            .show()
+    }
+    private fun addVpnCheck(parent: LinearLayout) {
+        if (!BuildConfig.DEBUG) return
+        parent.addView(action("Проверить VPN") {
+            activity.startActivity(android.content.Intent(activity, VpnDiagnosticsActivity::class.java))
+        }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, dp(48f)).apply {
+            gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(24f)
+        })
     }
     private fun field(parent: LinearLayout, title: String, hintText: String, icon: String, type: Int, initial: String): EditText {
         val row = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
         val label = text(title, 17f).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }
         row.addView(AuthIcon(activity, icon, ink, paper), LinearLayout.LayoutParams(dp(30f), dp(30f)))
         row.addView(label, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = dp(14f) })
-        parent.addView(row, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(40f)))
+        parent.addView(row, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(if (login) 32f else 40f)))
         val input = EditText(activity).apply {
             id = View.generateViewId()
             inputType = type
@@ -159,11 +201,15 @@ class AuthForm(
             setPadding(dp(10f), 0, dp(10f), 0)
             isEnabled = !busy; isSaveEnabled = false
             setAutofillHints(when (icon) { "email" -> AUTOFILL_HINT_EMAIL_ADDRESS; "lock" -> AUTOFILL_HINT_PASSWORD; else -> AUTOFILL_HINT_USERNAME })
+            imeOptions = if (icon == "lock") EditorInfo.IME_ACTION_GO else EditorInfo.IME_ACTION_NEXT
+            if (icon == "lock") setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == EditorInfo.IME_ACTION_GO) { submit(); true } else false
+            }
             contentDescription = title
         }
         label.labelFor = input.id
-        parent.addView(input, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(48f)).apply {
-            topMargin = dp(8f); bottomMargin = dp(10f)
+        parent.addView(input, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(if (login) 44f else 48f)).apply {
+            topMargin = dp(8f); bottomMargin = dp(if (login) 2f else 10f)
         })
         return input
     }
