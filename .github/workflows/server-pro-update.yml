@@ -1,0 +1,25 @@
+name: Проверка подготовки обновления SERVER PRO 027
+on:
+  push:
+    branches: [main]
+    paths: ['scripts/*server-pro-027*', '.github/workflows/server-pro-update.yml']
+  pull_request:
+    paths: ['scripts/*server-pro-027*', '.github/workflows/server-pro-update.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Проверить хеши, конфигурацию, исходную схему и закрытие доступа при расхождениях
+        run: python scripts/test-server-pro-027.py
