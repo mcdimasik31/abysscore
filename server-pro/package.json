@@ -1,0 +1,26 @@
+{
+  "name": "abysscore-backend",
+  "version": "0.9.9-rc.2",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "migrate": "node src/migrate.js",
+    "test": "node --test",
+    "agent": "node src/node-agent.js",
+    "node:register": "node src/register-node.js",
+    "admin:bootstrap": "node src/bootstrap-admin.js",
+    "agent:purge": "node src/node-agent.js --purge",
+    "node:check": "node src/check-node.js"
+  },
+  "dependencies": {
+    "@fastify/rate-limit": "^11.2.0",
+    "argon2": "^0.44.0",
+    "fastify": "^5.11.0",
+    "pg": "^8.16.3",
+    "nodemailer": "10.6.6"
+  }
+}

@@ -1,0 +1,13 @@
+# Host-installed Caddy. Replace hostname and verify the backend's observed socket peer.
+# Set ABYSSCORE_PROXY_SECRET in the private Caddy service environment.
+# No other front proxy/CDN supported by this example.
+vpn.example.com {
+    @public path /v1/auth/* /v1/me /v1/sessions /v1/sessions/* /v1/security/* /v1/account/* /v1/access /v1/access/* /v1/plans /v1/subscription /v1/subscription/* /v1/prices /v1/orders /v1/orders/* /v1/vpn/* /v1/agent/*
+    handle @public {
+        reverse_proxy 127.0.0.1:8080 {
+            header_up X-Abysscore-Client-IP {remote_host}
+            header_up X-Abysscore-Proxy-Proof {$ABYSSCORE_PROXY_SECRET}
+        }
+    }
+    respond 404
+}

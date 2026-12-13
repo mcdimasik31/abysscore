@@ -1,0 +1,12 @@
+[Unit]
+Description=ABYSSCORE isolated weekly backup restore drill
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=root
+UMask=0077
+ExecStartPre=/usr/bin/install -d -m 700 /root/.local/state/abysscore
+ExecStart=/usr/bin/flock -n /root/.local/state/abysscore/deploy.lock /usr/bin/flock -n /run/lock/abysscore-daily-backup.lock /usr/bin/python3 /opt/abysscore/backend/ops/server-pro/verify-latest-backup.py
+TimeoutStartSec=20min

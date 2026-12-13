@@ -1,0 +1,55 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: abysscore
+      POSTGRES_USER: abysscore
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a strong POSTGRES_PASSWORD in .env}
+    volumes:
+      - abysscore_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U abysscore -d abysscore"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  migrate:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://abysscore:${POSTGRES_PASSWORD}@db:5432/abysscore
+    command: ["node", "src/migrate.js"]
+    depends_on:
+      db:
+        condition: service_healthy
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://abysscore:${POSTGRES_PASSWORD}@db:5432/abysscore
+      ABYSSCORE_EMAIL_REGISTRATION: ${ABYSSCORE_EMAIL_REGISTRATION:-false}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      EMAIL_CODE_SECRET: ${EMAIL_CODE_SECRET:-}
+      ABYSSCORE_ADMIN_WEB: ${ABYSSCORE_ADMIN_WEB:-false}
+      ABYSSCORE_PASSWORD_ONLY: ${ABYSSCORE_PASSWORD_ONLY:-false}
+      ABYSSCORE_OPTIONAL_MFA_SETUP: ${ABYSSCORE_OPTIONAL_MFA_SETUP:-false}
+      ABYSSCORE_PROXY_PEER: ${ABYSSCORE_PROXY_PEER:-}
+      ABYSSCORE_PROXY_SECRET: ${ABYSSCORE_PROXY_SECRET:-}
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:?Set a unique 32-byte MFA_ENCRYPTION_KEY}
+    ports:
+      - "127.0.0.1:${API_PORT:-8080}:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health',{signal:AbortSignal.timeout(8000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
+    stop_grace_period: 35s
+    restart: unless-stopped
+volumes:
+  abysscore_db:

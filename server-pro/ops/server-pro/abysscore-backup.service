@@ -1,0 +1,12 @@
+[Unit]
+Description=ABYSSCORE daily PostgreSQL archive
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=root
+ExecStartPre=/usr/bin/install -d -m 700 /root/.local/state/abysscore
+ExecStart=/usr/bin/flock -n /root/.local/state/abysscore/deploy.lock /bin/bash /opt/abysscore/backend/ops/server-pro/backup-daily.sh
+TimeoutStartSec=30min
+UMask=0077

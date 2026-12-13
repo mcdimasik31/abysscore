@@ -1,0 +1,10 @@
+[Unit]
+Description=ABYSSCORE optional manual backup queue
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=20s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
