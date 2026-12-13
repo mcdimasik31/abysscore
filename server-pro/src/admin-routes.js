@@ -66,7 +66,7 @@ export function registerAdminRoutes(app,pool,{authenticate,passwordWork,factor,s
       "SELECT id,username,role,disabled,created_at,vpn_key_limit,(SELECT e.plan_code FROM vpn_entitlements e WHERE e.account_id=accounts.id) AS plan_code,(SELECT e.expires_at FROM vpn_entitlements e WHERE e.account_id=accounts.id) AS subscription_expires_at,(SELECT e.effective_limit FROM vpn_entitlements e WHERE e.account_id=accounts.id) AS device_limit,(SELECT count(*)::int FROM vpn_access_devices d WHERE d.account_id=accounts.id) AS device_count,(SELECT count(*)::int FROM vpn_enrollment_requests r WHERE r.account_id=accounts.id) AS vpn_keys,(mfa_secret IS NOT NULL) AS mfa_enabled FROM accounts WHERE ($1::uuid IS NULL OR id>$1) AND strpos(username,$2)>0 AND ($3::boolean OR role='user' OR id=$4) ORDER BY id LIMIT 51",
       [after,q,request.account.role==='superadmin',request.account.id]);
     const page=rows.slice(0,50);
-    return {accounts:page.map(x=>({id:x.id,username:x.username,role:x.role,disabled:x.disabled,createdAt:x.created_at,mfaEnabled:x.mfa_enabled,vpnKeyLimit:x.vpn_key_limit,vpnKeys:x.vpn_keys,planCode:x.plan_code,subscriptionExpiresAt:x.subscription_expires_at,deviceLimit:x.device_limit,deviceCount:x.device_count})),next:rows.length>50?page.at(-1).id:null};
+    return {accounts:page.map(x=>({id:x.id,username:x.username,role:x.role,disabled:x.disabled,createdAt:x.created_at,mfaEnabled:x.mfa_enabled,vpnKeyLimit:x.vpn_key_limit,vpnKeys:x.vpn_keys,planCode:x.plan_code,subscriptionExpiresAt:x.subscription_expires_at,subscriptionLifetime:x.plan_code!=='none'&&x.subscription_expires_at===null,deviceLimit:x.device_limit,deviceCount:x.device_count})),next:rows.length>50?page.at(-1).id:null};
   });
 
   app.get('/v1/admin/accounts/:id/vpn',{preHandler:requireAdmin,schema:{params:{type:'object',additionalProperties:false,required:['id'],properties:{id:uuid}}}},async(request,reply)=>{
@@ -87,13 +87,16 @@ export function registerAdminRoutes(app,pool,{authenticate,passwordWork,factor,s
     body:{type:'object',additionalProperties:false,required:passwordOnly?['action','reason','currentPassword']:['action','reason','currentPassword','otp'],properties:{
       action:{type:'string',enum:['block','unblock','grant_admin','remove_admin','revoke_sessions','revoke_vpn_key','set_vpn_limit','grant_subscription','cancel_subscription']},
       reason:{type:'string',minLength:3,maxLength:240},currentPassword:{type:'string',minLength:1,maxLength:256},
-      otp:{type:'string',pattern:'^[0-9]{6}$'},requestId:uuid,limit:{type:'integer',minimum:0,maximum:20},planCode:{type:'string',pattern:'^[a-z0-9_]{1,24}$'},days:{type:'integer',minimum:1,maximum:366}
+      otp:{type:'string',pattern:'^[0-9]{6}$'},requestId:uuid,limit:{type:'integer',minimum:0,maximum:20},planCode:{type:'string',pattern:'^[a-z0-9_]{1,24}$'},days:{type:'integer',minimum:1,maximum:366},lifetime:{type:'boolean'}
     }}
   }},async(request,reply)=>{
     const actorId=request.account.id,targetId=request.params.id;
     const {action,currentPassword,otp}=request.body,reason=request.body.reason.trim();
     if((action==='revoke_vpn_key')!==(typeof request.body.requestId==='string')||(action==='set_vpn_limit')!==Number.isInteger(request.body.limit))return reply.code(400).send({error:'invalid_request'});
-    if((action==='grant_subscription')!==(typeof request.body.planCode==='string'&&Number.isInteger(request.body.days))|| (action!=='grant_subscription'&&(request.body.planCode!==undefined||request.body.days!==undefined)))return reply.code(400).send({error:'invalid_request'});
+    const {planCode,days,lifetime}=request.body;
+    if(action==='grant_subscription'){
+      if(typeof planCode!=='string'||(lifetime===true?days!==undefined:!Number.isInteger(days)))return reply.code(400).send({error:'invalid_request'});
+    }else if(planCode!==undefined||days!==undefined||lifetime!==undefined)return reply.code(400).send({error:'invalid_request'});
     if(reason.length<3||!validPassword(currentPassword))return reply.code(400).send({error:'invalid_request'});
     const {rows:[initial]}=await pool.query('SELECT password_hash FROM accounts WHERE id=$1 AND NOT disabled',[actorId]);
     if(!initial)return reply.code(401).send({error:'invalid_credentials'});
@@ -116,7 +119,7 @@ export function registerAdminRoutes(app,pool,{authenticate,passwordWork,factor,s
       let details={},subscriptionChange;
       if(['grant_subscription','cancel_subscription'].includes(action)){
         if(target.disabled&&action==='grant_subscription'){await client.query('ROLLBACK');return reply.code(409).send({error:'account_blocked'});}
-        subscriptionChange=await prepareSubscription(client,targetId,action,request.body.planCode,request.body.days);
+        subscriptionChange=await prepareSubscription(client,targetId,action,planCode,days,{lifetime:lifetime===true});
         if(subscriptionChange.error){await client.query('ROLLBACK');return reply.code(409).send({error:subscriptionChange.error});}
       }
       if(action==='set_vpn_limit'){

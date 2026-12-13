@@ -144,11 +144,12 @@ function openAction(path,name,target,warning,extra={}){
  const field=$('action-form').elements.limit;field.required=isLimit;field.min=String(extra.used||0);field.value=isLimit?String(extra.current):'';
  const isGrant=name==='grant_subscription';$('subscription-fields').hidden=!isGrant;
  const plan=$('action-form').elements.planCode,days=$('action-form').elements.days;
- plan.required=isGrant;days.required=isGrant;plan.value=['standard','family'].includes(extra.plan)?extra.plan:'standard';days.value='30';
+ plan.required=isGrant;days.required=isGrant;days.disabled=false;plan.value=['standard','family'].includes(extra.plan)?extra.plan:'standard';days.value='30';
  const isPayment=name==='confirm_order';$('payment-fields').hidden=!isPayment;
  $('action-form').elements.receivedAmount.required=isPayment;$('action-form').elements.paymentReference.required=isPayment;
  $('action-dialog').showModal();
 }
+$('action-form').elements.lifetime.addEventListener('change',e=>{const days=$('action-form').elements.days;days.disabled=e.target.checked;days.required=!e.target.checked;});
 $('cancel-action').addEventListener('click',()=>$('action-dialog').close());
 $('action-dialog').addEventListener('close',()=>{action=null;$('action-form').reset();});
 $('action-form').addEventListener('submit',e=>{
@@ -159,7 +160,7 @@ $('action-form').addEventListener('submit',e=>{
   if(current.name==='confirm_order'){payload.amountMinor=minorUnits(String(d.get('receivedAmount')));payload.currency='RUB';payload.paymentReference=String(d.get('paymentReference')).trim();if(payload.amountMinor!==current.extra.amountMinor)throw Error('Сумма не совпадает с заказом.');}
   if(current.name==='set_vpn_limit')payload.limit=Number(d.get('limit'));
   if(current.name==='revoke_vpn_key')payload.requestId=current.extra.requestId;
-  if(current.name==='grant_subscription'){payload.planCode=String(d.get('planCode'));payload.days=Number(d.get('days'));}
+  if(current.name==='grant_subscription'){payload.planCode=String(d.get('planCode'));if(d.has('lifetime'))payload.lifetime=true;else payload.days=Number(d.get('days'));}
   $('action-dialog').close();$('action-form').reset();
   const result=await request(current.path,'POST',payload);
   status(current.path.endsWith('-jobs')?'Заявка принята. Результат появится в журнале операций.':'Изменение принято сервером.');const owner=keyOwner;
@@ -227,7 +228,7 @@ function accountCard(user){
  const card=add($('content'),'article',undefined,'entry');
  add(card,'h3',user.username+' · '+role(user.role));add(card,'p',user.disabled?'Заблокирован':'Активен',user.disabled?'muted':'good');
  add(card,'p','VPN-ключи: '+user.vpnKeys+' / '+user.vpnKeyLimit+' · '+(user.mfaEnabled?'2FA включена':'2FA выключена'),'muted');
- add(card,'p','Подписка: '+(user.planCode==='none'?'нет':String(user.planCode).toUpperCase())+' · до '+date(user.subscriptionExpiresAt),'muted');
+ add(card,'p','Подписка: '+(user.planCode==='none'?'нет':user.planCode==='standard'?'STANDART':String(user.planCode).toUpperCase())+(user.subscriptionLifetime?' · Бессрочно':user.planCode==='none'?'':' · до '+date(user.subscriptionExpiresAt)),'muted');
  add(card,'p','Устройства: '+user.deviceCount+' / '+user.deviceLimit,'muted');
  add(card,'p','Регистрация: '+date(user.createdAt),'muted');
  if(actor?.role==='superadmin'&&actor.mfaEnabled)accountTraffic(card,user);
@@ -281,7 +282,7 @@ function nodeCard(node){
 function auditCard(event){
  const card=add($('content'),'article',undefined,'entry');add(card,'h3',labels[event.action]||event.action);
  add(card,'p',event.reason);add(card,'p',date(event.createdAt)+' · Цель: '+event.targetId,'muted');
- if(event.details?.kind)add(card,'p','Подписка: '+event.details.kind+' · '+(event.details.planCode||'—')+' · до '+date(event.details.expiresAt),'muted');
+ if(event.details?.kind)add(card,'p','Подписка: '+event.details.kind+' · '+(event.details.planCode||'—')+(event.details.lifetime?' · Бессрочно':' · до '+date(event.details.expiresAt)),'muted');
  if(event.details?.limit!==undefined)add(card,'p','Лимит: '+event.details.limit,'muted');
  if(event.details?.requestId)add(card,'p','Заявка: '+event.details.requestId,'muted');
 }
