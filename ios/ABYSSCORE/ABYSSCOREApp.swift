@@ -15,7 +15,9 @@ private struct EntryView: View {
     var body: some View {
         Group {
             #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("--devices-preview") && !previewDismissed {
+            if ProcessInfo.processInfo.arguments.contains("--purchase-preview") && !previewDismissed {
+                PurchaseView(accountID:"",dark:ProcessInfo.processInfo.arguments.contains("--dark"),preview:true,back:{previewDismissed=true},devices:{previewDismissed=true},changed:{})
+            } else if ProcessInfo.processInfo.arguments.contains("--devices-preview") && !previewDismissed {
                 DeviceManagerView(accountID:"",dark:ProcessInfo.processInfo.arguments.contains("--dark"),preview:true,back:{previewDismissed=true},changed:{})
             } else if ProcessInfo.processInfo.arguments.contains("--home-preview") && !previewDismissed {
                 HomeView(previewSubscribed:!ProcessInfo.processInfo.arguments.contains("--empty"),previewDark:ProcessInfo.processInfo.arguments.contains("--dark")) { previewDismissed=true }

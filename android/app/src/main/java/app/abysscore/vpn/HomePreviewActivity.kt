@@ -16,7 +16,8 @@ class HomePreviewActivity:Activity() {
         super.onCreate(state)
         check(BuildConfig.DEBUG)
         val scenario=intent.getStringExtra("scenario")
-        if(scenario=="devices")setContentView(DeviceManagerView(this,"","",intent.getBooleanExtra("dark",false),true,{gallery()},{ }))
+        if(scenario=="purchase")setContentView(PurchaseView(this,"","",intent.getBooleanExtra("dark",false),true,{gallery()},{gallery()},{ }))
+        else if(scenario=="devices")setContentView(DeviceManagerView(this,"","",intent.getBooleanExtra("dark",false),true,{gallery()},{ }))
         else if(scenario=="email")showEmail()
         else if(scenario=="registration" || scenario=="login") {
             setContentView(AuthForm(this,authWorker,intent.getBooleanExtra("dark",false),{},initialLogin=scenario=="login"))

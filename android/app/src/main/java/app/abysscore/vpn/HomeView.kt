@@ -232,6 +232,11 @@ class HomeView(private val activity: Activity, private val session: AuthReply?, 
         page=value; pageView.removeAllViews()
         val ink=if(dark)Color.WHITE else Color.BLACK; val paper=if(dark)Color.BLACK else Color.WHITE
         pageView.setBackgroundColor(paper); pageView.setPadding(dp(24f),dp(32f),dp(24f),dp(32f))
+        if(value=="purchase") {
+            pageView.setPadding(0,0,0,0)
+            pageView.addView(PurchaseView(activity,base,session?.accountId.orEmpty(),dark,preview,{pageView.removeAllViews();page=null;update()},{showPage("devices")},{refresh()}),LinearLayout.LayoutParams(-1,-1))
+            update();return
+        }
         if(value=="devices") {
             pageView.setPadding(0,0,0,0)
             pageView.addView(DeviceManagerView(activity,base,session?.accountId.orEmpty(),dark,preview,{showPage("profile")},{refresh()}),LinearLayout.LayoutParams(-1,-1))
@@ -243,9 +248,9 @@ class HomeView(private val activity: Activity, private val session: AuthReply?, 
             setPadding(dp(24f),0,dp(24f),0); setOnClickListener { run() }
         },LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT,dp(48f)).apply { topMargin=dp(16f); gravity=Gravity.CENTER_HORIZONTAL }) }
         label(when(value){"purchase"->"Покупка подписки";"profile"->"Профиль";else->"Настройки"},26f)
-        if(value=="purchase") { label("Покупка подписки пока недоступна",17f);action("Активировать ключ или приглашение"){showPage("devices")} }
         if(value=="profile") {
             label(session?.username ?: "Предпросмотр",20f)
+            action("Подписка и заказы"){showPage("purchase")}
             action("Устройства и доступ"){showPage("devices")}
             action("Выйти") {
                 if(preview) { signedOut(); return@action }
@@ -255,7 +260,6 @@ class HomeView(private val activity: Activity, private val session: AuthReply?, 
             }
         }
         if(value=="settings")action(if(dark)"Светлая тема" else "Тёмная тема") { changeTheme() }
-        if(preview && value=="purchase")action("Все предпросмотры") { signedOut() }
         action("Назад") { pageView.removeAllViews();page=null; update() }
         update()
     }

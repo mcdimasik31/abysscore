@@ -63,7 +63,7 @@ enum DeviceAccess {
         default:return (error as? AuthError)?.localizedDescription ?? "Не удалось выполнить запрос. Обновите список перед повтором."
         }
     }
-    private static func request(_ path:String,method:String,authorization:String,body:[String:String]?=nil)async throws->Data {
+    private static func request(_ path:String,method:String,authorization:String,body:[String:Any]?=nil)async throws->Data {
         guard let base=URL(string:AuthApi.base),base.scheme=="https",base.host != nil,base.user==nil,base.password==nil,base.query==nil,base.fragment==nil else {throw AuthError.unavailable}
         var request=URLRequest(url:base.appendingPathComponent(path));request.httpMethod=method
         request.setValue(authorization,forHTTPHeaderField:"Authorization");request.setValue("no-store",forHTTPHeaderField:"Cache-Control")
@@ -76,7 +76,7 @@ enum DeviceAccess {
         }
         return data
     }
-    static func account(_ account:String,_ path:String,method:String="GET",body:[String:String]?=nil)async throws->Data {
+    static func account(_ account:String,_ path:String,method:String="GET",body:[String:Any]?=nil)async throws->Data {
         let token=try await AuthApi.access(expectedAccount:account)
         return try await request(path,method:method,authorization:"Bearer "+token,body:body)
     }
