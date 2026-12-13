@@ -32,19 +32,22 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 31) {
             splashScreen.setOnExitAnimationListener { it.remove() }
         }
-        AuthApi.configure(this,getString(R.string.api_base_url))
         val dark = chosenDark()
         val configuration = Configuration(resources.configuration).apply {
             uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
                 if (dark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
         }
         setContentView(StartupView(createConfigurationContext(configuration)))
-        handler.postDelayed({
-            if (!isFinishing && !isDestroyed) {
-                window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
-                AuthApi.saved()?.let { showHome(it) } ?: showAuthentication()
-            }
-        }, if (savedInstanceState == null) 1000L else 0L)
+        worker.execute {
+            AuthApi.configure(this,getString(R.string.api_base_url))
+            val restored=AuthApi.saved()
+            handler.postDelayed({
+                if (!isFinishing && !isDestroyed) {
+                    window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
+                    restored?.let { showHome(it) } ?: showAuthentication()
+                }
+            },if(savedInstanceState==null)1000L else 0L)
+        }
         hideSystemBars()
         if(Build.VERSION.SDK_INT>=33) onBackInvokedDispatcher.registerOnBackInvokedCallback(
             android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) {
@@ -52,7 +55,7 @@ class MainActivity : Activity() {
             }
     }
     private fun showHome(reply:AuthReply) {
-        home=HomeView(this,reply,chosenDark(),{ AuthApi.clear();showAuthentication(true) })
+        home=HomeView(this,reply,chosenDark(),{ worker.execute {AuthApi.clear()};showAuthentication(true) })
         setContentView(home)
     }
     private fun showAuthentication(login:Boolean=false) {
