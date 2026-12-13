@@ -34,7 +34,7 @@
 <form id="promo-form" autocomplete="off">
 <h2>Создать код</h2><p class="muted">Выдача бесплатного срока подписки, не скидка и не платёж. Код показывается один раз.</p>
 <label>Тип<select name="kind"><option value="promo">Промокод</option><option value="gift">Подарок</option><option value="trial">Пробный период</option></select></label>
-<label>Тариф<select name="planCode"><option value="standard">STANDARD — 4</option><option value="medium">MEDIUM — 10</option><option value="family">FAMILY — 20</option></select></label>
+<label>Тариф<select name="planCode"><option value="standard">STANDART — 5</option><option value="family">FAMILY — 10</option></select></label>
 <label>Дней подписки<input name="days" type="number" min="1" max="366" value="30" required></label>
 <label>Число активаций<input name="maxUses" type="number" min="1" max="10000" value="1" required></label>
 <label>Срок действия кода (дни)<input name="validDays" type="number" min="1" max="366" value="30" required></label>
@@ -50,8 +50,8 @@
 <div id="finance-summary"></div><div id="price-list"></div>
 <form id="price-form" autocomplete="off">
 <h2>Установить цену</h2>
-<label>Тариф<select name="planCode"><option value="standard">STANDARD</option><option value="medium">MEDIUM</option><option value="family">FAMILY</option></select></label>
-<label>Срок<select name="days"><option value="30">30 дней</option><option value="90">90 дней</option><option value="365">365 дней</option></select></label>
+<label>Тариф<select name="planCode"><option value="standard">STANDART</option><option value="family">FAMILY</option></select></label>
+<label>Срок<select name="days"><option value="7">7 дн.</option><option value="14">14 дн.</option><option value="30" selected>30 дн.</option><option value="60">60 дн.</option><option value="90">90 дн.</option><option value="180">180 дн.</option><option value="360">360 дн.</option></select></label>
 <label>Стоимость в рублях<input name="amount" inputmode="decimal" pattern="[0-9]{1,7}([.,][0-9]{1,2})?" required></label>
 <label>Публикация<select name="enabled"><option value="true">Опубликовать</option><option value="false">Скрыть</option></select></label>
 <label>Причина<input name="reason" minlength="3" maxlength="240" required></label>
@@ -70,7 +70,7 @@
 <h2 id="action-title"></h2><p id="action-warning"></p>
 <label id="limit-label" hidden>Новый лимит (0–20)<input name="limit" type="number" min="0" max="20" step="1"></label>
 <div id="subscription-fields" hidden>
-<label>Тариф<select name="planCode"><option value="standard">STANDARD — 4 устройства</option><option value="medium">MEDIUM — 10 устройств</option><option value="family">FAMILY — 20 устройств</option></select></label>
+<label>Тариф<select name="planCode"><option value="standard">STANDART — 5 устройств</option><option value="family">FAMILY — 10 устройств</option></select></label>
 <label>Добавить дней<input name="days" type="number" min="1" max="366" step="1" value="30"></label>
 </div>
 <div id="payment-fields" hidden>

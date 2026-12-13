@@ -437,7 +437,7 @@ export async function makeApp(pool, options = {}) {
     return data;
   });
   app.get('/v1/plans',{preHandler:authenticate},async()=>{
-    const {rows}=await pool.query("SELECT code,title,key_limit,price_minor,currency FROM vpn_plans WHERE enabled AND code IN ('standard','medium','family') ORDER BY key_limit,code");
+    const {rows}=await pool.query("SELECT code,title,key_limit,price_minor,currency FROM vpn_plans WHERE enabled AND code IN ('standard','family') ORDER BY key_limit,code");
     return {plans:rows.map(x=>({code:x.code,title:x.title,keyLimit:x.key_limit,priceMinor:x.price_minor,currency:x.currency}))};
   });
   app.get('/v1/subscription',{preHandler:authenticate},async(request,reply)=>{

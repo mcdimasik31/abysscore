@@ -28,6 +28,7 @@ try {
   await client.query(await readFile(new URL('../db/021_server_control.sql', import.meta.url), 'utf8'));
   await client.query(await readFile(new URL('../db/022_server_alerts.sql', import.meta.url), 'utf8'));
   await client.query(await readFile(new URL('../db/023_email_verification.sql', import.meta.url), 'utf8'));
+  await client.query(await readFile(new URL('../db/024_subscription_catalog.sql', import.meta.url), 'utf8'));
   await client.query('COMMIT');
 } catch (error) {
   await client.query('ROLLBACK');

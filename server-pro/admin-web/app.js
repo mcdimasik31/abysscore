@@ -144,7 +144,7 @@ function openAction(path,name,target,warning,extra={}){
  const field=$('action-form').elements.limit;field.required=isLimit;field.min=String(extra.used||0);field.value=isLimit?String(extra.current):'';
  const isGrant=name==='grant_subscription';$('subscription-fields').hidden=!isGrant;
  const plan=$('action-form').elements.planCode,days=$('action-form').elements.days;
- plan.required=isGrant;days.required=isGrant;plan.value=['standard','medium','family'].includes(extra.plan)?extra.plan:'standard';days.value='30';
+ plan.required=isGrant;days.required=isGrant;plan.value=['standard','family'].includes(extra.plan)?extra.plan:'standard';days.value='30';
  const isPayment=name==='confirm_order';$('payment-fields').hidden=!isPayment;
  $('action-form').elements.receivedAmount.required=isPayment;$('action-form').elements.paymentReference.required=isPayment;
  $('action-dialog').showModal();

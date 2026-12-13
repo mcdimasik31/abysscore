@@ -28,7 +28,7 @@ test('order quote, owner isolation, manual confirmation and duplicate prevention
   assert.equal((await req('POST',url,body,owner.accessToken)).statusCode,403);
   assert.equal((await req('POST',url,{...body,amountMinor:1},admin.accessToken)).json().error,'payment_amount_mismatch');
   assert.equal((await req('POST',url,body,admin.accessToken)).statusCode,200);
-  assert.equal((await req('GET','/v1/subscription',null,owner.accessToken)).json().effectiveLimit,4);
+  assert.equal((await req('GET','/v1/subscription',null,owner.accessToken)).json().effectiveLimit,5);
   const second=await create(other);assert.equal(second.statusCode,201);orders.push(second.json().order.id);
   assert.equal((await req('POST','/v1/admin/orders/'+orders[1]+'/confirm',{...body,otp:hotp(seed,step+1)},admin.accessToken)).json().error,'payment_reference_used');
   assert.equal((await req('POST',url,{...body,otp:hotp(seed,step+1)},admin.accessToken)).json().alreadyConfirmed,true);
@@ -37,7 +37,7 @@ test('order quote, owner isolation, manual confirmation and duplicate prevention
  }finally{
   await app.close();await pool.query('DELETE FROM admin_audit WHERE target_id=ANY($1::uuid[])',[orders]);
   await pool.query('DELETE FROM vpn_orders WHERE id=ANY($1::uuid[])',[orders]);
-  await pool.query("DELETE FROM vpn_prices WHERE plan_code='standard' AND days=30");
+  await pool.query("UPDATE vpn_prices SET amount_minor=29000,enabled=true WHERE plan_code='standard' AND days=30");
   await pool.query('DELETE FROM accounts WHERE username=ANY($1::text[])',[names]);await pool.end();
  }
 });

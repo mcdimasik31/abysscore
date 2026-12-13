@@ -1,5 +1,5 @@
 // Public readiness reports only success/failure, never database identity or errors.
-export const readinessSql = "SELECT to_regclass('accounts') IS NOT NULL AND to_regclass('sessions') IS NOT NULL AND to_regclass('vpn_entitlements') IS NOT NULL AND to_regclass('vpn_eligible_requests') IS NOT NULL AND to_regclass('vpn_managed_peers') IS NOT NULL AND to_regclass('vpn_access_devices') IS NOT NULL AND to_regclass('vpn_promotions') IS NOT NULL AND to_regclass('vpn_orders') IS NOT NULL AND to_regclass('vpn_prices') IS NOT NULL AND to_regclass('vpn_subscription_events') IS NOT NULL AS ready";
+export const readinessSql = "SELECT to_regclass('accounts') IS NOT NULL AND to_regclass('sessions') IS NOT NULL AND to_regclass('vpn_entitlements') IS NOT NULL AND to_regclass('vpn_eligible_requests') IS NOT NULL AND to_regclass('vpn_managed_peers') IS NOT NULL AND to_regclass('vpn_access_devices') IS NOT NULL AND to_regclass('vpn_promotions') IS NOT NULL AND to_regclass('vpn_orders') IS NOT NULL AND to_regclass('vpn_prices') IS NOT NULL AND to_regclass('vpn_subscription_events') IS NOT NULL AND to_regclass('vpn_catalog_migrations') IS NOT NULL AS ready";
 export async function databaseReady(pool){
   try{
     const {rows:[row]}=await pool.query(readinessSql);
