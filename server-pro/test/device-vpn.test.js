@@ -16,7 +16,7 @@ test('device-scoped VPN isolation and revocation',{skip:!process.env.DATABASE_UR
   const devices=[];
   for(let i=0;i<2;i++){
    const deviceToken=randomBytes(32).toString('base64url');
-   const activated=await req('POST','/v1/access/activate',{accessKey:issued.json().accessKey,deviceToken,name:'Android '+i});
+   const activated=await req('POST','/v1/access/activate',{accessKey:issued.json().accessKey,deviceToken,name:'Android '+i},owner);
    assert.equal(activated.statusCode,201);devices.push({auth:'Device '+deviceToken,id:activated.json().deviceId});
   }
   await pool.query("INSERT INTO vpn_servers(id,name,country_code,city,protocol,enabled,accepting_requests) VALUES($1,'CI','DE','Test','WireGuard',true,true)",[server]);

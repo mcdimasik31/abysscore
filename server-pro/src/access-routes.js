@@ -1,5 +1,6 @@
 import {randomUUID} from 'node:crypto';
-import {newToken,hashToken,validToken,validPassword,verifyPassword} from './security.js';
+import {hashToken,validToken,validPassword,verifyPassword} from './security.js';
+import {accessKeyPattern,parseAccessKey,rotateAccessKey} from './access-key.js';
 const uuid={type:'string',pattern:'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'};
 const token={type:'string',pattern:'^[A-Za-z0-9_-]{43}$'};
 const object=(properties,required=Object.keys(properties))=>({type:'object',additionalProperties:false,properties,required});
@@ -14,10 +15,10 @@ export async function activeDevice(db,secret){
 export function registerAccessRoutes(app,pool,{authenticate,passwordWork,factor,lockActive,activationBudget}){
  app.get('/v1/access',{preHandler:authenticate},async(request,reply)=>{
   const id=request.account.id;
-  const {rows:[info]}=await pool.query('SELECT e.plan_code,e.expires_at,e.effective_limit,k.created_at AS key_created_at FROM vpn_entitlements e LEFT JOIN vpn_access_keys k ON k.account_id=e.account_id WHERE e.account_id=$1',[id]);
+  const {rows:[info]}=await pool.query('SELECT e.plan_code,e.expires_at,e.effective_limit,k.created_at AS key_created_at,k.key_version FROM vpn_entitlements e LEFT JOIN vpn_access_keys k ON k.account_id=e.account_id WHERE e.account_id=$1',[id]);
   if(!info)return err(reply,401,'invalid_credentials');
   const {rows}=await pool.query('SELECT id,name,created_at FROM vpn_access_devices WHERE account_id=$1 ORDER BY created_at,id',[id]);
-  return {planCode:info.plan_code,expiresAt:info.expires_at,lifetime:info.plan_code!=='none'&&info.expires_at===null,deviceLimit:paid.includes(info.plan_code)?info.effective_limit:0,hasKey:!!info.key_created_at,devices:rows.map(x=>({id:x.id,name:x.name,createdAt:x.created_at}))};
+  return {planCode:info.plan_code,expiresAt:info.expires_at,lifetime:info.plan_code!=='none'&&info.expires_at===null,deviceLimit:paid.includes(info.plan_code)?info.effective_limit:0,hasKey:!!info.key_created_at,keyVersion:info.key_version??null,devices:rows.map(x=>({id:x.id,name:x.name,createdAt:x.created_at}))};
  });
  app.post('/v1/access/key',{preHandler:authenticate,config:limit,schema:{body:object({currentPassword:{type:'string',minLength:1,maxLength:256},otp:{type:'string',pattern:'^[0-9]{6}$'}},['currentPassword'])}},async(request,reply)=>{
   const id=request.account.id,{currentPassword,otp}=request.body;
@@ -35,21 +36,28 @@ export function registerAccessRoutes(app,pool,{authenticate,passwordWork,factor,
    if(!e||!paid.includes(e.plan_code)){await db.query('ROLLBACK');return err(reply,409,'subscription_required');}
    const failure=await factor(db,id,otp);
    if(failure){await db.query('COMMIT');return err(reply,failure.status,failure.error);}
-   const secret=newToken();
-   await db.query('INSERT INTO vpn_access_keys(account_id,key_hash) VALUES($1,$2) ON CONFLICT(account_id) DO UPDATE SET key_hash=EXCLUDED.key_hash,created_at=now()',[id,hashToken(secret)]);
-   await db.query('COMMIT');return {accessKey:'AC-'+secret};
+   const secret=await rotateAccessKey(db,id);
+   if(!secret){await db.query('ROLLBACK');return err(reply,503,'try_again');}
+   await db.query('COMMIT');return {accessKey:secret,keyVersion:2};
   }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}
  });
- app.post('/v1/access/activate',{config:limit,schema:{body:object({accessKey:{type:'string',pattern:'^AC-[A-Za-z0-9_-]{43}$'},deviceToken:token,name:{type:'string',minLength:1,maxLength:80}})}},async(request,reply)=>{
+ app.post('/v1/access/activate',{config:limit,schema:{body:object({accessKey:{type:'string',pattern:accessKeyPattern,maxLength:46},deviceToken:token,name:{type:'string',minLength:1,maxLength:80}})}},async(request,reply)=>{
   const {accessKey,deviceToken}=request.body,name=request.body.name.trim();
-  if(!name)return err(reply,400,'invalid_request');
+  const parsed=parseAccessKey(accessKey);
+  if(!name||!parsed)return err(reply,400,'invalid_request');
+  // New owner keys are not guest invitations. Legacy keys remain compatible until rotation.
+  if(parsed.version===2){await authenticate(request,reply);if(reply.sent)return;}
   if(activationBudget&&!activationBudget(accessKey,reply))return;
   const db=await pool.connect();
   try{
    await db.query('BEGIN');
-   const {rows:[owner]}=await db.query('SELECT a.id FROM vpn_access_keys k JOIN accounts a ON a.id=k.account_id WHERE k.key_hash=$1 AND NOT a.disabled FOR UPDATE OF a',[hashToken(accessKey.slice(3))]);
-   if(!owner){await db.query('ROLLBACK');return err(reply,401,'invalid_access_key');}
-   const still=await db.query('SELECT account_id FROM vpn_access_keys WHERE account_id=$1 AND key_hash=$2',[owner.id,hashToken(accessKey.slice(3))]);
+   const {rows:[owner]}=await db.query('SELECT a.id FROM vpn_access_keys k JOIN accounts a ON a.id=k.account_id WHERE k.key_hash=$1 AND k.key_version=$2 AND NOT a.disabled FOR UPDATE OF a',[parsed.hash,parsed.version]);
+   if(!owner||(parsed.version===2&&owner.id!==request.account.id)){await db.query('ROLLBACK');return err(reply,401,'invalid_access_key');}
+   if(parsed.version===2){
+    const session=await db.query('SELECT id FROM sessions WHERE id=$1 AND account_id=$2 AND access_hash=$3 AND access_expires_at>now() AND refresh_expires_at>now() FOR UPDATE',[request.account.session_id,owner.id,hashToken(request.headers.authorization.slice(7))]);
+    if(!session.rowCount){await db.query('ROLLBACK');return err(reply,401,'invalid_credentials');}
+   }
+   const still=await db.query('SELECT account_id FROM vpn_access_keys WHERE account_id=$1 AND key_hash=$2 AND key_version=$3',[owner.id,parsed.hash,parsed.version]);
    const {rows:[e]}=await db.query('SELECT plan_code,effective_limit FROM vpn_entitlements WHERE account_id=$1',[owner.id]);
    if(!still.rowCount||!e||!paid.includes(e.plan_code)){await db.query('ROLLBACK');return err(reply,401,'invalid_access_key');}
    const hash=hashToken(deviceToken);

@@ -41,7 +41,7 @@ test('lifetime is explicit, admin-only, auditable and revocable; finite purchase
   const issued=await req('POST','/v1/access/key',user,{currentPassword:password});
   assert.equal(issued.statusCode,200);
   const secret=randomBytes(32).toString('base64url');
-  const activate=await app.inject({method:'POST',url:'/v1/access/activate',payload:{accessKey:issued.json().accessKey,deviceToken:secret,name:'fixture'}});
+  const activate=await app.inject({method:'POST',url:'/v1/access/activate',headers:{authorization:'Bearer '+user.accessToken},payload:{accessKey:issued.json().accessKey,deviceToken:secret,name:'fixture'}});
   assert.equal(activate.statusCode,201);
   const device=()=>app.inject({url:'/v1/access/device',headers:{authorization:'Device '+secret}});
   assert.equal((await device()).json().lifetime,true);
