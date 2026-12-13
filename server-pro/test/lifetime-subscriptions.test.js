@@ -16,7 +16,7 @@ test('lifetime is explicit, admin-only, auditable and revocable; finite purchase
    const r=await app.inject({method:'POST',url:'/v1/auth/register',payload:{username,password}});
    assert.equal(r.statusCode,201);return r.json();
   };
-  const [admin,user,other]=await Promise.all(names.map(register));
+  const [admin,user,other]=[await register(names[0]),await register(names[1]),await register(names[2])];
   await pool.query("UPDATE accounts SET role='superadmin' WHERE id=$1",[admin.account.id]);
   const req=(method,url,who,payload)=>app.inject({method,url,headers:{authorization:'Bearer '+who.accessToken},...(payload?{payload}:{})});
   const url='/v1/admin/accounts/'+user.account.id+'/action';

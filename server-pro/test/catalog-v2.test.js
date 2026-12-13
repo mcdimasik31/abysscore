@@ -26,6 +26,8 @@ test('migration 024 upgrades legacy data once and preserves active grants and ma
   await db.query("INSERT INTO vpn_promotions(id,code_hash,kind,plan_code,days,max_uses,expires_at) VALUES($1,$2,'gift','family',30,1,now()+interval '1 day')",[promo,'b'.repeat(64)]);
   const migration=await readFile(new URL('024_subscription_catalog.sql',dir),'utf8');
   await db.query(migration);
+  const lifetimeMigration=await readFile(new URL('025_lifetime_subscriptions.sql',dir),'utf8');
+  await db.query(lifetimeMigration);
   const entitlement=async id=>(await db.query('SELECT plan_code,effective_limit FROM vpn_entitlements WHERE account_id=$1',[id])).rows[0];
   assert.deepEqual(await entitlement(old),{plan_code:'family',effective_limit:20});
   assert.deepEqual(await entitlement(medium),{plan_code:'medium',effective_limit:10});
@@ -44,6 +46,7 @@ test('migration 024 upgrades legacy data once and preserves active grants and ma
   await db.query("UPDATE vpn_prices SET amount_minor=29900 WHERE plan_code='standard' AND days=30");
   for(const name of prior)await db.query(await readFile(new URL(name,dir),'utf8'));
   await db.query(migration);
+  await db.query(lifetimeMigration);
   assert.equal((await db.query("SELECT amount_minor FROM vpn_prices WHERE plan_code='standard' AND days=30")).rows[0].amount_minor,29900);
   assert.equal((await entitlement(old)).effective_limit,20);assert.equal((await entitlement(fresh)).effective_limit,10);
   assert.equal((await db.query('SELECT count(*)::int AS n FROM vpn_catalog_migrations')).rows[0].n,1);
@@ -56,6 +59,13 @@ test('migration 024 upgrades legacy data once and preserves active grants and ma
   assert.equal(oldOrderGrant.legacyDeviceLimit,20);
   await applySubscription(db,fresh,null,oldOrderGrant,'manual_payment');
   assert.equal((await entitlement(fresh)).effective_limit,20);
+  const permanent=await prepareSubscription(db,medium,'grant_subscription','family',undefined,{lifetime:true});
+  assert.equal(permanent.lifetime,true);await applySubscription(db,medium,old,permanent);
+  for(const name of prior)await db.query(await readFile(new URL(name,dir),'utf8'));
+  await db.query(migration);await db.query(lifetimeMigration);
+  const preserved=(await db.query('SELECT lifetime,expires_at FROM vpn_subscriptions WHERE account_id=$1',[medium])).rows[0];
+  assert.deepEqual(preserved,{lifetime:true,expires_at:null});
+  assert.equal((await entitlement(medium)).effective_limit,10);
  }finally{await db.query('ROLLBACK');db.release();await pool.end();}
 });
 
