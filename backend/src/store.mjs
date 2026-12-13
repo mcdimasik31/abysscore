@@ -1,5 +1,7 @@
-export class PostgresStore {
-  constructor(pool) { this.pool = pool; }
+import { SubscriptionStore } from './subscription-store.mjs';
+
+export class PostgresStore extends SubscriptionStore {
+  constructor(pool) { super(pool); }
   async ping() { await this.pool.query('SELECT 1 FROM users LIMIT 0'); }
   async createUser(user) {
     const result = await this.pool.query(

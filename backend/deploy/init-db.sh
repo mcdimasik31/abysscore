@@ -7,4 +7,5 @@ REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 CREATE SCHEMA abysscore AUTHORIZATION abysscore_app;
 SET ROLE abysscore_app;
 \i /migrations/001_auth.sql
+\i /migrations/002_subscriptions.sql
 SQL

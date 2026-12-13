@@ -1,3 +1,5 @@
+import pg from 'pg';
+import { randomBytes, randomUUID } from 'node:crypto';
 const base = 'http://127.0.0.1:8080';
 const password = 'compose-test-password-only';
 const send = async (route, body, token) => fetch(base + route, {
@@ -13,7 +15,24 @@ assertStatus(await send('/v1/auth/register', { email: 'compose@example.com', use
 assertStatus(await send('/v1/auth/register', { email: 'other@example.com', username: 'composeuser', password }), 409);
 const login = await send('/v1/auth/login', { identifier: 'COMPOSEUSER', password });
 assertStatus(login, 200);
-const { token } = await login.json();
+const { token, user } = await login.json();
+const catalogue = await send('/v1/plans');
+assertStatus(catalogue, 200);
+if ((await catalogue.json()).plans[0].deviceLimit !== 5) throw new Error('Plan catalogue is missing');
+const device = { installationId: randomUUID(), name: 'CI Android', platform: 'android', publicKey: randomBytes(32).toString('base64') };
+const grant = { ownerId: user.id, plan: 'STANDART', durationDays: 7, requestId: randomUUID(), reason: 'CI smoke', device };
+assertStatus(await send('/v1/admin/subscriptions', grant, token), 403);
+const pool = new pg.Pool({ options: '-c search_path=abysscore,public' });
+try {
+  await pool.query("SELECT 1 FROM subscription_devices LIMIT 0");
+  await pool.query("INSERT INTO user_roles(user_id,role) VALUES($1,'admin')", [user.id]);
+} finally { await pool.end(); }
+const issued = await send('/v1/admin/subscriptions', grant, token);
+assertStatus(issued, 201);
+const subscription = await issued.json();
+if (!/^[A-Z0-9]{24}$/.test(subscription.subscriptionKey)) throw new Error('Access key is invalid');
+assertStatus(await send('/v1/subscriptions', undefined, token), 200);
+assertStatus(await send('/v1/subscriptions/' + subscription.subscription.id + '/invites', {}, token), 201);
 assertStatus(await send('/v1/me', undefined, token), 200);
 assertStatus(await send('/v1/auth/logout', {}, token), 204);
 assertStatus(await send('/v1/me', undefined, token), 401);

@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { ApiError, digest, hashPassword, verifyPassword, newToken, registrationInput } from './security.mjs';
 
+import { subscriptionRoute } from './subscription-routes.mjs';
+
 const publicUser = user => ({ id: user.id, email: user.email, username: user.username });
 async function readJson(req) {
   if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'] ?? ''))
@@ -58,6 +60,7 @@ export async function createApp(store, { trustProxy = false } = {}) {
       if (req.method === 'POST' && route === '/v1/auth/logout') {
         await store.deleteSession((await session(req)).tokenHash); send(204); return;
       }
+      if (await subscriptionRoute({ req, route, send, session, readJson, store, trustProxy })) return;
       if (req.method !== 'POST' || !['/v1/auth/register', '/v1/auth/login'].includes(route))
         throw new ApiError(404, 'Не найдено.');
       const ip = trustProxy ? String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress).split(',')[0].trim()
