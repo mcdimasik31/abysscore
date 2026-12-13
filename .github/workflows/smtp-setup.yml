@@ -2,9 +2,9 @@ name: Проверка настройки SMTP
 on:
   push:
     branches: [main]
-    paths: ["scripts/configure-gmail-smtp.py", "scripts/test-smtp-setup.py", ".github/workflows/smtp-setup.yml"]
+    paths: ["scripts/*gmail-smtp.py", "scripts/test-smtp-*.py", ".github/workflows/smtp-setup.yml"]
   pull_request:
-    paths: ["scripts/configure-gmail-smtp.py", "scripts/test-smtp-setup.py", ".github/workflows/smtp-setup.yml"]
+    paths: ["scripts/*gmail-smtp.py", "scripts/test-smtp-*.py", ".github/workflows/smtp-setup.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,3 +18,6 @@ jobs:
           python-version: "3.12"
       - name: Проверить ввод и сохранение SMTP-параметров
         run: python scripts/test-smtp-setup.py
+      - name: Проверить тестовую отправку и защиту секретов
+        run: sudo "$(command -v python)" scripts/test-smtp-check.py
+
