@@ -125,6 +125,29 @@ export class SubscriptionStore {
        ORDER BY s.starts_at,s.id`, [userId]);
     return result.rows.map(s => ({ ...subscriptionView(s), owner: s.owner_user_id === userId }));
   }
+  async homeState(userId, installationId) {
+    uuid(installationId);
+    const result = await this.pool.query(
+      `SELECT s.*,k.suffix AS key_suffix,d.id AS device_id,d.public_key AS device_public_key,
+       EXISTS(SELECT 1 FROM vpn_access_outbox o WHERE o.device_id=d.id AND o.operation='provision'
+         AND o.applied_at IS NOT NULL) AS provisioned
+       FROM subscriptions s JOIN users owner ON owner.id=s.owner_user_id
+       JOIN access_keys k ON k.key_hash=s.key_hash
+       LEFT JOIN subscription_devices d ON d.subscription_id=s.id AND d.user_id=$1
+         AND d.installation_id=$2 AND d.revoked_at IS NULL
+       WHERE owner.active AND s.revoked_at IS NULL AND (s.lifetime OR s.expires_at>clock_timestamp())
+         AND (s.owner_user_id=$1 OR EXISTS(SELECT 1 FROM subscription_devices member
+           WHERE member.subscription_id=s.id AND member.user_id=$1 AND member.revoked_at IS NULL))
+       ORDER BY (d.id IS NOT NULL) DESC,s.starts_at DESC,s.id LIMIT 1`, [userId,installationId]);
+    const s = result.rows[0];
+    const now = (await this.pool.query('SELECT clock_timestamp() AS now')).rows[0].now;
+    return { serverNow: now.toISOString(),
+      validUntil: new Date(Math.min(now.getTime()+60000,s?.expires_at?.getTime() ?? Infinity)).toISOString(),
+      server: { id: 'fornex-de-1', countryCode: 'DE', countryName: 'Германия', protocol: 'AmneziaWG' },
+      subscription: s ? subscriptionView(s) : null,
+      device: s?.device_id ? { id: s.device_id, publicKey: s.device_public_key,
+        entitled: true, vpnReady: s.provisioned } : null };
+  }
   async listDevices(ownerId, id) {
     return this.transaction(async client => {
       await this.locked(client, id, ownerId, false);

@@ -51,12 +51,33 @@ test('Подписки: настоящий HTTP API и PostgreSQL, права, �
   };
   t.beforeEach(()=>pool.query('TRUNCATE auth_limits'));
 
+  await t.test('Главная: авторитетное отсутствие подписки, своя установка и короткое разрешение доступа',async()=>{
+    const install=device();
+    assert.equal((await request(null,'POST','/v1/home',{installationId:install.installationId})).status,401);
+    const empty=await request('owner','POST','/v1/home',{installationId:install.installationId});
+    assert.equal(empty.status,200); assert.equal(empty.body.subscription,null);
+    assert.equal(empty.body.server.countryName,'Германия');
+    const created=await request('admin','POST','/v1/admin/subscriptions',grantBody('STANDART','owner',{device:install}));
+    assert.equal(created.status,201);
+    const own=await request('owner','POST','/v1/home',{installationId:install.installationId});
+    assert.equal(own.body.subscription.id,created.body.subscription.id);
+    assert.equal(own.body.device.id,created.body.device.id);
+    assert.equal(own.body.device.vpnReady,false);
+    assert.ok(new Date(own.body.validUntil)-new Date(own.body.serverNow)<=60000);
+    assert.equal((await request('stranger','POST','/v1/home',{installationId:install.installationId})).body.subscription,null);
+    const other=await request('owner','POST','/v1/home',{installationId:randomUUID()});
+    assert.equal(other.body.subscription.id,created.body.subscription.id); assert.equal(other.body.device,null);
+    await pool.query("UPDATE subscriptions SET starts_at=clock_timestamp()-interval '31 days',expires_at=clock_timestamp()-interval '1 second' WHERE id=$1",[created.body.subscription.id]);
+    assert.equal((await request('owner','POST','/v1/home',{installationId:install.installationId})).body.subscription,null);
+  });
+
   await t.test('Публичный каталог и запрет самостоятельной выдачи подписки',async()=>{
     assert.equal((await request(null,'GET','/v1/plans')).status,200);
     assert.equal((await request(null,'GET','/v1/subscriptions')).status,401);
+    const before=Number((await pool.query('SELECT count(*) FROM subscriptions')).rows[0].count);
     const forged=await request('owner','POST','/v1/admin/subscriptions',grantBody('FAMILY','owner',{isAdmin:true,amountKopecks:1}));
     assert.equal(forged.status,403);
-    assert.equal(Number((await pool.query('SELECT count(*) FROM subscriptions')).rows[0].count),0);
+    assert.equal(Number((await pool.query('SELECT count(*) FROM subscriptions')).rows[0].count),before);
   });
 
   await t.test('Ключ привязан к владельцу; его устройство уже занимает первое место, секреты не попадают в списки',async()=>{

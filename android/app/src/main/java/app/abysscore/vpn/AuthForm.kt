@@ -26,9 +26,11 @@ class AuthForm(
     private val activity: Activity,
     private val worker: ExecutorService,
     private var dark: Boolean,
-    private val themeChanged: (Boolean) -> Unit
+    private val themeChanged: (Boolean) -> Unit,
+    private val authenticated: (AuthReply) -> Unit = {},
+    initialLogin: Boolean = false
 ) : ScrollView(activity) {
-    private var login = false
+    private var login = initialLogin
     private var busy = false
     private var session: AuthReply? = null
     private var emailValue = ""
@@ -185,6 +187,11 @@ class AuthForm(
         }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, dp(48f)).apply {
             gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(24f)
         })
+        parent.addView(action("Предпросмотр главной") {
+            activity.startActivity(android.content.Intent(activity,HomePreviewActivity::class.java))
+        }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT,dp(48f)).apply {
+            gravity=Gravity.CENTER_HORIZONTAL; topMargin=dp(12f)
+        })
     }
     private fun field(parent: LinearLayout, title: String, hintText: String, icon: String, type: Int, initial: String): EditText {
         val row = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -249,7 +256,7 @@ class AuthForm(
                 busy = false
                 result.onSuccess {
                     passwordValue = ""
-                    if (wasLogin) { session = it; notice = "" }
+                    if (wasLogin) { session = it; notice = ""; authenticated(it) }
                     else { login = true; notice = "Аккаунт создан. Теперь войдите." }
                 }.onFailure {
                     notice = if (it is IllegalStateException || it is IllegalArgumentException) it.message.orEmpty()

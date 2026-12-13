@@ -13,6 +13,7 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 
 class MainActivity : Activity() {
+    private var home: HomeView? = null
     private val worker = Executors.newSingleThreadExecutor()
     private val handler = Handler(Looper.getMainLooper())
     private fun chosenDark(): Boolean {
@@ -21,6 +22,7 @@ class MainActivity : Activity() {
         else resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
     }
     override fun onDestroy() {
+        home?.dispose()
         handler.removeCallbacksAndMessages(null)
         worker.shutdownNow()
         super.onDestroy()
@@ -39,13 +41,36 @@ class MainActivity : Activity() {
         handler.postDelayed({
             if (!isFinishing && !isDestroyed) {
                 window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
-                setContentView(AuthForm(this, worker, chosenDark()) { value ->
-                    window.decorView.setBackgroundColor(if (value) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
-                })
+                showAuthentication()
             }
         }, if (savedInstanceState == null) 1000L else 0L)
         hideSystemBars()
+        if(Build.VERSION.SDK_INT>=33) onBackInvokedDispatcher.registerOnBackInvokedCallback(
+            android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) {
+                if(home?.handleBack()!=true)moveTaskToBack(true)
+            }
     }
+    private fun showAuthentication(login:Boolean=false) {
+        home?.dispose(); home=null
+        setContentView(AuthForm(this,worker,chosenDark(),themeChanged={ value ->
+            window.decorView.setBackgroundColor(if(value)android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+        },authenticated={ reply ->
+            home=HomeView(this,reply,chosenDark(),{ showAuthentication(true) })
+            setContentView(home)
+        },initialLogin=login))
+    }
+    @Deprecated("Legacy navigation on Android 8–12")
+    override fun onBackPressed() { if(home?.handleBack()!=true)super.onBackPressed() }
+    @Deprecated("VPN system permission result")
+    override fun onActivityResult(requestCode:Int,resultCode:Int,data:android.content.Intent?) {
+        super.onActivityResult(requestCode,resultCode,data)
+        home?.permissionResult(requestCode,resultCode==RESULT_OK)
+    }
+    override fun onRequestPermissionsResult(code:Int,permissions:Array<out String>,results:IntArray) {
+        super.onRequestPermissionsResult(code,permissions,results)
+        home?.permissionResult(code,results.firstOrNull()==android.content.pm.PackageManager.PERMISSION_GRANTED)
+    }
+    override fun onResume() { super.onResume(); home?.resume() }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)

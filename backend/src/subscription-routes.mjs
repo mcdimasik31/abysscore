@@ -5,11 +5,15 @@ export async function subscriptionRoute({ req, route, send, session, readJson, s
   if (req.method === 'GET' && route === '/v1/plans') {
     send(200, { plans: PLANS, lifetime: { issuedByAdminOnly: true, purchasable: false } }); return true;
   }
-  if (!/^\/v1\/(?:subscriptions(?:\/|$)|device-invites\/redeem$|devices\/[^/]+\/access$|admin\/subscriptions(?:\/|$))/.test(route))
+  if (!/^\/v1\/(?:home$|subscriptions(?:\/|$)|device-invites\/redeem$|devices\/[^/]+\/access$|admin\/subscriptions(?:\/|$))/.test(route))
     return false;
   const { user } = await session(req);
   if (!await store.consumeLimit(digest('subscriptions:' + user.id), 90, 60))
     throw new ApiError(429, 'Слишком много запросов. Попробуйте позже.');
+  if (req.method === 'POST' && route === '/v1/home') {
+    const body = await readJson(req);
+    send(200, await store.homeState(user.id, body.installationId)); return true;
+  }
   if (req.method === 'GET' && route === '/v1/subscriptions') {
     send(200, { subscriptions: await store.listSubscriptions(user.id) }); return true;
   }
