@@ -93,7 +93,7 @@ enum DeviceAccess {
         guard key.count==24,key.range(of:"^[A-Z0-9]{24}$",options:.regularExpression) != nil,!name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else{throw AuthError.message("Введите 24 заглавные латинские буквы и цифры и название устройства.")}
         if try await current(accountID) != nil {throw AuthError.api(409,"device_conflict")}
         let secret=try DeviceTokenStore.token(accountID)
-        _=try await account(accountID,invite ? "v1/access/invitations/redeem":"v1/access/activate",method:"POST",body:[invite ? "key":"accessKey":key,"deviceToken":secret,"name":String(name.prefix(80))])
+        _=try await account(accountID,invite ? "v1/access/invitations/redeem":"v1/access/activate",method:"POST",body:[(invite ? "key":"accessKey"):key,"deviceToken":secret,"name":String(name.prefix(80))])
     }
     static func withCurrent(_ accountID:String,_ snapshot:HomeReply)async throws->HomeReply {
         guard let value=try await current(accountID) else{return snapshot}

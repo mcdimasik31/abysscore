@@ -59,7 +59,7 @@ internal class DeviceManagerView(private val host:Activity,private val base:Stri
         val summary=card();label("Моя подписка",18f,true,summary);label("Занято ${owned.size} из $limit · Свободно ${(limit-owned.size).coerceAtLeast(0)}",15f,false,summary)
         label(if(local!=null)"Это устройство: активировано" else "Это устройство: не активировано",15f,true,summary)
         if(secret!=null){
-            val c=card();label("Код показан один раз",15f,true,c);label(secret.orEmpty(),18f,true,c)
+            val c=card();label("Код показан один раз",15f,true,c);label(secret.orEmpty(),16f,true,c)
             button("Копировать",c){
                 val clip=ClipData.newPlainText("ABYSSCORE",secret.orEmpty())
                 if(Build.VERSION.SDK_INT>=33)clip.description.extras=PersistableBundle().apply{putBoolean("android.content.extra.IS_SENSITIVE",true)}

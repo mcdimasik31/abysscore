@@ -9,6 +9,8 @@ struct DeviceManagerView:View {
     @State private var secret:String?
     @State private var notice=""
     @State private var busy=false
+    @State private var visible=true
+    @State private var worker:Task<Void,Never>?
     @State private var mode:String?
     @State private var password=""
     @State private var otp=""
@@ -97,7 +99,8 @@ struct DeviceManagerView:View {
             if preview{info=AccessInfo(deviceLimit:10,hasKey:true,keyVersion:2,devices:[AccessDeviceRow(id:"1",name:"Мой телефон",recipientUsername:"Владелец"),AccessDeviceRow(id:"2",name:"Android",recipientUsername:"Участник")],receivedDevices:[])}
             else{mutate{return nil}}
         }
-        .onDisappear{secret=nil;clearFields()}
+        .onAppear{visible=true}
+        .onDisappear{visible=false;worker?.cancel();secret=nil;clearFields();confirmAction=nil}
         .confirmationDialog(confirmText,isPresented:$confirmation,titleVisibility:.visible){
             Button("Продолжить",role:.destructive){let action=confirmAction;confirmAction=nil;action?()}
             Button("Отмена",role:.cancel){confirmAction=nil}
@@ -129,14 +132,18 @@ struct DeviceManagerView:View {
     }
     private func mutate(_ operation:@escaping()async throws->String?){
         guard !busy,!preview else{return};busy=true;secret=nil;notice=""
-        Task { @MainActor in
+        worker=Task { @MainActor in
             var failure:Error?
-            do{secret=try await operation()}catch{failure=error}
+            var issued:String?
+            do{issued=try await operation()}catch{failure=error}
+            guard visible,!Task.isCancelled else{busy=false;return}
+            secret=issued
             do{
                 info=try JSONDecoder().decode(AccessInfo.self,from:await DeviceAccess.account(accountID,"v1/access"))
                 invitations=try JSONDecoder().decode(InvitationList.self,from:await DeviceAccess.account(accountID,"v1/access/invitations")).invitations
                 local=try await DeviceAccess.current(accountID)
             }catch{if failure==nil{failure=error}}
+            guard visible,!Task.isCancelled else{secret=nil;busy=false;return}
             notice=failure.map(DeviceAccess.message) ?? "Данные обновлены"
             busy=false;changed()
         }
