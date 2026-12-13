@@ -48,7 +48,7 @@ test('pre-release lifecycle: all tier limits, session rotation, guest isolation 
    assert.equal(center.events.length,1);assert.equal(center.events[0].source,'gift');
    const {accessKey}=await expect(200,'POST','/v1/access/key',{currentPassword:password},owner);
    const tokens=Array.from({length:limit+1},()=>newToken());
-   const activate=(i,key=accessKey)=>req('POST','/v1/access/activate',{accessKey:key,deviceToken:tokens[i],name:'CI device '+i},null,'198.51.100.'+(i+1));
+   const activate=(i,key=accessKey)=>req('POST','/v1/access/activate',{accessKey:key,deviceToken:tokens[i],name:'CI device '+i},owner,'198.51.100.'+(i+1));
    // Race the last seat with one extra device; exactly limit may succeed.
    const activated=await Promise.all(tokens.map((_,i)=>activate(i)));
    const admitted=activated.flatMap((res,i)=>res.statusCode===201?[{i,id:res.json().deviceId,auth:'Device '+tokens[i]}]:[]);

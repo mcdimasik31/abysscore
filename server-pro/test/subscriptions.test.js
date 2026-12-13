@@ -18,8 +18,8 @@ test('one shared key, limits 5/10 and legacy MEDIUM, owner-only removal and expi
   assert.equal((await req('POST','/v1/access/key',{currentPassword:password},auth)).statusCode,409);
   await pool.query("INSERT INTO vpn_subscriptions(account_id,plan_code,expires_at) VALUES($1,'standard',now()+interval '1 day')",[id]);
   const issued=await req('POST','/v1/access/key',{currentPassword:password},auth);assert.equal(issued.statusCode,200);
-  const accessKey=issued.json().accessKey;
-  const activate=secret=>req('POST','/v1/access/activate',{accessKey,deviceToken:secret,name:'Android'});
+  const accessKey=issued.json().accessKey;assert.match(accessKey,/^[A-Z0-9]{24}$/);
+  const activate=secret=>req('POST','/v1/access/activate',{accessKey,deviceToken:secret,name:'Android'},auth);
   const secrets=Array.from({length:6},()=>randomBytes(32).toString('base64url'));
   const results=await Promise.all(secrets.slice(0,5).map(s=>activate(s)));
   for(const x of results)assert.equal(x.statusCode,201);
