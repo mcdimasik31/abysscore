@@ -26,7 +26,8 @@ struct HomeView: View {
         GeometryReader { geo in
             ZStack {
                 paper.ignoresSafeArea()
-                if page=="devices" { DeviceManagerView(accountID:model.accountID,dark:dark,preview:model.isPreview,back:{page="profile"},changed:{Task{await model.refresh()}}) }
+                if page=="purchase" { PurchaseView(accountID:model.accountID,dark:dark,preview:model.isPreview,back:{page=nil},devices:{page="devices"},changed:{Task{await model.refresh()}}) }
+                else if page=="devices" { DeviceManagerView(accountID:model.accountID,dark:dark,preview:model.isPreview,back:{page="profile"},changed:{Task{await model.refresh()}}) }
                 else if let page { placeholder(page) }
                 else {
                     ZStack {
@@ -87,9 +88,9 @@ struct HomeView: View {
         VStack(spacing:24) {
             Text(value=="purchase" ? "Покупка подписки":value=="profile" ? "Профиль":"Настройки")
                 .font(.manrope(size:26,weight:.bold))
-            if value=="purchase" { Text("Покупка подписки пока недоступна").font(.manrope(size:17));action("Активировать ключ или приглашение"){page="devices"} }
             if value=="profile" {
                 Text(model.username).font(.manrope(size:20))
+                action("Подписка и заказы"){page="purchase"}
                 action("Устройства и доступ"){page="devices"}
                 action("Выйти") { Task { vpn.disconnect();if await model.logout() { signedOut() } } }
             }

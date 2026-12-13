@@ -49,5 +49,12 @@ for dark in (False,True):
     run(*args)
     time.sleep(3)
     run('xcrun','simctl','io',selected,'screenshot',str(out/('devices'+('-dark' if dark else '-light')+'.png')))
+for dark in (False,True):
+    run('xcrun','simctl','terminate',selected,'app.abysscore.vpn',check=False)
+    args=['xcrun','simctl','launch',selected,'app.abysscore.vpn','--purchase-preview']
+    if dark:args+=['--dark']
+    run(*args)
+    time.sleep(3)
+    run('xcrun','simctl','io',selected,'screenshot',str(out/('purchase'+('-dark' if dark else '-light')+'.png')))
 run('xcrun','simctl','shutdown',selected)
 print('Home, email, registration and login iOS Simulator previews captured.')
