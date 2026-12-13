@@ -8,9 +8,13 @@ data class AuthReply(val username: String, val token: String? = null)
 
 data class RegistrationChallenge(val verificationId:String,val expiresAt:Long,val serverNow:Long,val receivedAt:Long=android.os.SystemClock.elapsedRealtime())
 object AuthApi {
-    fun register(base:String,values:Map<String,String>):RegistrationChallenge {
+    fun register(base:String,values:Map<String,String>):RegistrationChallenge =
+        challenge(base,"/v1/auth/register",values)
+    fun resend(base:String,id:String):RegistrationChallenge =
+        challenge(base,"/v1/auth/resend-email",mapOf("verificationId" to id))
+    private fun challenge(base:String,path:String,values:Map<String,String>):RegistrationChallenge {
         val started=android.os.SystemClock.elapsedRealtime()
-        val json=post(base,"/v1/auth/register",values,202)
+        val json=post(base,path,values,202)
         val id=json.getString("verificationId")
         require(Regex("[A-Za-z0-9_-]{43}").matches(id))
         return RegistrationChallenge(id,java.time.Instant.parse(json.getString("expiresAt")).toEpochMilli(),

@@ -12,6 +12,21 @@ export class MemoryStore {
   async deleteSession(hash){this.sessions.delete(hash);}
   async consumeLimit(key,limit){const n=(this.limits.get(key)??0)+1;this.limits.set(key,n);return n<=limit;}
   async createPending(p){this.pending.set(p.idHash,{...p,attempts:0,expires_at:new Date(Date.now()+900000)});return {...this.pending.get(p.idHash),server_now:new Date()};}
+  async pendingForResend(hash){
+    const p=this.pending.get(hash);
+    return p&&{email:p.email,code_hash:p.codeHash,expires_at:p.expires_at,attempts:p.attempts,
+      valid:p.expires_at>Date.now(),ready:p.expires_at-Date.now()<=840000};
+  }
+  async rotatePendingCode(hash,oldHash,newHash){
+    const p=this.pending.get(hash);
+    if(!p||p.codeHash!==oldHash||p.attempts>=5||p.expires_at<=Date.now()||p.expires_at-Date.now()>840000)return;
+    const now=new Date();p.codeHash=newHash;p.expires_at=new Date(+now+900000);
+    return {expires_at:p.expires_at,server_now:now};
+  }
+  async restorePendingCode(hash,newHash,oldHash,oldExpiry){
+    const p=this.pending.get(hash);
+    if(p?.codeHash===newHash){p.codeHash=oldHash;p.expires_at=oldExpiry;}
+  }
   async cancelPending(hash){this.pending.delete(hash);}
   async completePending(id,code,token,expiry){
     const p=this.pending.get(id);
@@ -89,6 +104,24 @@ test('Письмо, код, автоматический вход, отмена 
     const code=letters.at(-1).code,wrong=code==='000000'?'999999':'000000';
     for(let i=0;i<5;i++)assert.equal((await req('/v1/auth/verify-email',{verificationId:p.verificationId,code:wrong})).status,i===4?410:400);
     assert.equal((await req('/v1/auth/verify-email',{verificationId:p.verificationId,code})).status,410);
+  });
+  await t.test('повторная отправка: пауза, новый код и прежний лимит попыток',async()=>{
+    const r=await req('/v1/auth/register',{...input,email:'resend@example.com',username:'ResendUser'});
+    assert.equal(r.status,202);const c=await r.json(),old=letters.at(-1).code;
+    const body={verificationId:c.verificationId};
+    assert.equal((await req('/v1/auth/resend-email',body)).status,429);
+    const pending=[...store.pending.values()].at(-1);
+    const wrong=old==='000000'?'999999':'000000';
+    assert.equal((await req('/v1/auth/verify-email',{...body,code:wrong})).status,400);
+    pending.expires_at=new Date(Date.now()+830000);
+    const resent=await req('/v1/auth/resend-email',body);assert.equal(resent.status,202);
+    const next=await resent.json(),fresh=letters.at(-1).code;
+    assert.equal(next.verificationId,c.verificationId);assert.notEqual(fresh,old);
+    assert.equal(new Date(next.expiresAt)-new Date(next.serverNow),900000);
+    assert.equal(pending.attempts,1);
+    assert.equal((await req('/v1/auth/verify-email',{...body,code:old})).status,400);
+    assert.equal((await req('/v1/auth/verify-email',{...body,code:fresh})).status,200);
+    assert.equal((await req('/v1/auth/resend-email',body)).status,410);
   });
   await t.test('письма и попытки ограничены',async()=>{
     let r;for(let i=0;i<4;i++)r=await req('/v1/auth/register',{...input,email:'rate@example.com',username:'RateTest'});

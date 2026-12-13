@@ -34,6 +34,25 @@ export class PostgresStore extends SubscriptionStore {
        RETURNING expires_at,clock_timestamp() AS server_now`,
       [p.idHash,p.email,p.username,p.passwordHash,p.codeHash,p.existingUserId ?? null])).rows[0];
   }
+  async pendingForResend(hash) {
+    return (await this.pool.query(
+      `SELECT email,code_hash,expires_at,attempts,
+        expires_at>clock_timestamp() AS valid,
+        expires_at<=clock_timestamp()+interval '14 minutes' AS ready
+       FROM pending_registrations WHERE id_hash=$1`,[hash])).rows[0];
+  }
+  async rotatePendingCode(hash,oldHash,newHash) {
+    return (await this.pool.query(
+      `UPDATE pending_registrations SET code_hash=$3,expires_at=clock_timestamp()+interval '15 minutes'
+       WHERE id_hash=$1 AND code_hash=$2 AND attempts<5
+       AND expires_at>clock_timestamp() AND expires_at<=clock_timestamp()+interval '14 minutes'
+       RETURNING expires_at,clock_timestamp() AS server_now`,[hash,oldHash,newHash])).rows[0];
+  }
+  async restorePendingCode(hash,newHash,oldHash,oldExpiry) {
+    await this.pool.query(
+      'UPDATE pending_registrations SET code_hash=$3,expires_at=$4 WHERE id_hash=$1 AND code_hash=$2',
+      [hash,newHash,oldHash,oldExpiry]);
+  }
   async cancelPending(hash) {
     await this.pool.query('DELETE FROM pending_registrations WHERE id_hash=$1',[hash]);
   }

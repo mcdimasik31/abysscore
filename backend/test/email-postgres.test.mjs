@@ -76,6 +76,21 @@ test('PostgreSQL: код, транзакция аккаунта и сессии,
     assert.equal(replies.filter(r=>r.status===400).length,4);assert.equal(replies.filter(r=>r.status===410).length,1);
     assert.equal((await req('/v1/auth/verify-email',p)).status,410);
   });
+  await t.test('повторная отправка: только один параллельный запрос меняет код',async()=>{
+    const p=await begin({email:'resend@example.com',username:'ResendUser'});
+    const body={verificationId:p.verificationId};
+    assert.equal((await req('/v1/auth/resend-email',body)).status,429);
+    await pool.query("UPDATE pending_registrations SET expires_at=clock_timestamp()+interval '13 minutes',attempts=2 WHERE id_hash=$1",[digest(p.verificationId)]);
+    const before=letters.length;
+    const replies=await Promise.all([req('/v1/auth/resend-email',body),req('/v1/auth/resend-email',body)]);
+    assert.equal(replies.filter(r=>r.status===202).length,1);
+    assert.equal(letters.length,before+1);
+    const fresh=letters.at(-1).code;assert.notEqual(fresh,p.code);
+    const row=(await pool.query('SELECT attempts FROM pending_registrations WHERE id_hash=$1',[digest(p.verificationId)])).rows[0];
+    assert.equal(row.attempts,2);
+    assert.equal((await req('/v1/auth/verify-email',p)).status,400);
+    assert.equal((await req('/v1/auth/verify-email',{...body,code:fresh})).status,200);
+  });
   await t.test('старый неподтверждённый аккаунт подтверждается только с прежним паролем',async()=>{
     const old=(await pool.query("SELECT * FROM users WHERE email='first@example.com'")).rows[0];
     await pool.query('UPDATE users SET email_verified_at=NULL WHERE id=$1',[old.id]);

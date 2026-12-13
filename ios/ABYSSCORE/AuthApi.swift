@@ -76,6 +76,11 @@ enum AuthApi {
         let data=try await post("v1/auth/register",values:values,expected:202)
         return try RegistrationChallenge.decode(data,started:started)
     }
+    static func resend(_ id:String) async throws -> RegistrationChallenge {
+        let started=ProcessInfo.processInfo.systemUptime
+        let data=try await post("v1/auth/resend-email",values:["verificationId":id],expected:202)
+        return try RegistrationChallenge.decode(data,started:started)
+    }
     static func verify(_ id:String,code:String) async throws -> AuthReply {
         return try authenticated(await post("v1/auth/verify-email",values:["verificationId":id,"code":code],expected:200))
     }

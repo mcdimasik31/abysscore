@@ -8,6 +8,7 @@ struct EmailVerificationView:View {
     let deadline:TimeInterval
     let confirm:()->Void
     let cancel:()->Void
+    let resend:()->Void
     @FocusState private var focused:Bool
     private var paper:Color {dark ? .white:.black}
     private var ink:Color {dark ? .black:.white}
@@ -26,7 +27,7 @@ struct EmailVerificationView:View {
     private func card(width:CGFloat)->some View {
         let s=width/1200
         return ZStack(alignment:.top) {
-            HomeSquircle().fill(paper).frame(height:1115*s).offset(y:125*s)
+            HomeSquircle().fill(paper).frame(height:1235*s).offset(y:125*s)
             VStack(spacing:0) {
                 ZStack {
                     HomeSquircle().fill(ink)
@@ -52,11 +53,19 @@ struct EmailVerificationView:View {
                 Button("Отменить регистрацию",action:cancel)
                     .font(.system(size:55*s,weight:.bold)).frame(minHeight:44)
                     .padding(.top,20*s).disabled(busy)
+                TimelineView(.periodic(from:.now,by:1)) { _ in
+                    let now=ProcessInfo.processInfo.systemUptime
+                    let wait=max(0,Int(ceil(deadline-840-now)))
+                    Button(now>=deadline ? "Код истёк" : wait>0 ? "Отправить код через \(wait) с" : "Отправить код повторно",action:resend)
+                        .font(.system(size:43*s,weight:.semibold)).frame(minHeight:44)
+                        .disabled(busy || wait>0 || now>=deadline)
+                        .opacity(busy || wait>0 || now>=deadline ? 0.55:1)
+                }
                 Text(notice).font(.system(size:max(11,28*s))).multilineTextAlignment(.center)
                     .padding(.horizontal,15).padding(.top,10)
                     .accessibilityLabel(notice)
             }
-        }.frame(width:width,height:max(1240*s,400)).foregroundStyle(ink).buttonStyle(.plain)
+        }.frame(width:width,height:max(1360*s,440)).foregroundStyle(ink).buttonStyle(.plain)
     }
     private func otp(scale s:CGFloat)->some View {
         ZStack {

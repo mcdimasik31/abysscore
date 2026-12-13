@@ -35,7 +35,7 @@ struct RegistrationView: View {
                         .disabled(challenge != nil).accessibilityHidden(challenge != nil)
                     if let pending=challenge {
                         EmailVerificationView(dark:dark,code:$code,notice:verificationNotice,busy:busy,deadline:pending.deadline,
-                            confirm:{verify()},cancel:{cancelRegistration()})
+                            confirm:{verify()},cancel:{cancelRegistration()},resend:{resendCode()})
                     }
                 }
             }
@@ -237,6 +237,22 @@ struct RegistrationView: View {
             do {
                 let reply=try await AuthApi.verify(pending.verificationId,code:value)
                 try Task.checkCancellation();code="";challenge=nil;session=reply
+            } catch {
+                if !Task.isCancelled {verificationNotice=(error as? AuthError)?.localizedDescription ?? "Нет связи с сервером. Попробуйте ещё раз."}
+            }
+        }
+    }
+    private func resendCode() {
+        guard !busy,let pending=challenge else {return}
+        guard !previewVerification else {verificationNotice="Предпросмотр. Письмо не отправляется.";return}
+        let now=ProcessInfo.processInfo.systemUptime
+        guard now>=pending.deadline-840,now<pending.deadline else {return}
+        busy=true;verificationNotice=""
+        action=Task { @MainActor in
+            defer {busy=false}
+            do {
+                let next=try await AuthApi.resend(pending.verificationId)
+                try Task.checkCancellation();challenge=next;code="";verificationNotice="Новый код отправлен."
             } catch {
                 if !Task.isCancelled {verificationNotice=(error as? AuthError)?.localizedDescription ?? "Нет связи с сервером. Попробуйте ещё раз."}
             }

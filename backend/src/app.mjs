@@ -1,4 +1,4 @@
-import { beginVerification, verificationInput, codeDigest } from './email-verification.mjs';
+import { beginVerification, resendVerification, verificationInput, codeDigest } from './email-verification.mjs';
 import { ApiError, digest, hashPassword, verifyPassword, newToken, registrationInput } from './security.mjs';
 
 import { subscriptionRoute } from './subscription-routes.mjs';
@@ -61,7 +61,7 @@ export async function createApp(store, { trustProxy = false, mailer = null, code
         await store.deleteSession((await session(req)).tokenHash); send(204); return;
       }
       if (await subscriptionRoute({ req, route, send, session, readJson, store, trustProxy })) return;
-      if (req.method !== 'POST' || !['/v1/auth/register', '/v1/auth/login', '/v1/auth/verify-email', '/v1/auth/cancel-registration'].includes(route))
+      if (req.method !== 'POST' || !['/v1/auth/register', '/v1/auth/login', '/v1/auth/verify-email', '/v1/auth/cancel-registration', '/v1/auth/resend-email'].includes(route))
         throw new ApiError(404, 'Не найдено.');
       const ip = trustProxy ? String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress).split(',')[0].trim()
         : req.socket.remoteAddress;
@@ -71,6 +71,10 @@ export async function createApp(store, { trustProxy = false, mailer = null, code
       if (route.endsWith('/cancel-registration')) {
         const {verificationId}=verificationInput(body,false);
         await store.cancelPending(digest(verificationId));send(204);return;
+      }
+      if (route.endsWith('/resend-email')) {
+        const {verificationId}=verificationInput(body,false);
+        send(202,await resendVerification(store,verificationId,ip,mailer,codeSecret));return;
       }
       if (route.endsWith('/verify-email')) {
         const {verificationId,code}=verificationInput(body);
