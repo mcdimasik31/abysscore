@@ -157,7 +157,7 @@ class EmailVerificationDialog(private val activity:Activity,private val source:V
                 paint.textSize=96f;paint.textAlign=Paint.Align.CENTER;paint.typeface=Typeface.DEFAULT_BOLD
                 canvas.drawText(if(i<code.length)code[i].toString() else (i+1).toString(),x+69f,619f,paint)
             }
-            text("−",615f,614f,70f)
+            text("−",614f,70f)
             text("Код отправлен на указанную почту.",734f,42f,color=if(dark)Color.DKGRAY else Color.LTGRAY)
             val seconds=max(0,(deadline-SystemClock.elapsedRealtime())/1000)
             text("Действует ещё %02d:%02d".format(seconds/60,seconds%60),792f,42f,color=if(dark)Color.DKGRAY else Color.LTGRAY)
