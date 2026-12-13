@@ -83,6 +83,11 @@ internal object DeviceAccess {
     }
     fun account(base:String,account:String,path:String,method:String="GET",body:JSONObject?=null):JSONObject =
         AuthApi.forAccount(base,account) {token->request(base,path,method,"Bearer $token",body)}
+    fun device(ctx:Context,base:String,account:String,path:String,method:String="GET",body:JSONObject?=null):JSONObject =
+        AuthApi.forAccount(base,account) {
+            val secret=DeviceTokenStore.load(ctx,base,account)?:throw AuthApiException(401,"device_revoked")
+            request(base,path,method,"Device $secret",body)
+        }
     fun current(ctx:Context,base:String,account:String):JSONObject? {
         val token=DeviceTokenStore.load(ctx,base,account)?:return null
         val result=try{request(base,"/v1/access/device","GET","Device $token")}catch(e:AuthApiException){if(e.status==401)return null;throw e}
