@@ -17,7 +17,7 @@ export function registerAccessRoutes(app,pool,{authenticate,passwordWork,factor,
   const {rows:[info]}=await pool.query('SELECT e.plan_code,e.expires_at,e.effective_limit,k.created_at AS key_created_at FROM vpn_entitlements e LEFT JOIN vpn_access_keys k ON k.account_id=e.account_id WHERE e.account_id=$1',[id]);
   if(!info)return err(reply,401,'invalid_credentials');
   const {rows}=await pool.query('SELECT id,name,created_at FROM vpn_access_devices WHERE account_id=$1 ORDER BY created_at,id',[id]);
-  return {planCode:info.plan_code,expiresAt:info.expires_at,deviceLimit:paid.includes(info.plan_code)?info.effective_limit:0,hasKey:!!info.key_created_at,devices:rows.map(x=>({id:x.id,name:x.name,createdAt:x.created_at}))};
+  return {planCode:info.plan_code,expiresAt:info.expires_at,lifetime:info.plan_code!=='none'&&info.expires_at===null,deviceLimit:paid.includes(info.plan_code)?info.effective_limit:0,hasKey:!!info.key_created_at,devices:rows.map(x=>({id:x.id,name:x.name,createdAt:x.created_at}))};
  });
  app.post('/v1/access/key',{preHandler:authenticate,config:limit,schema:{body:object({currentPassword:{type:'string',minLength:1,maxLength:256},otp:{type:'string',pattern:'^[0-9]{6}$'}},['currentPassword'])}},async(request,reply)=>{
   const id=request.account.id,{currentPassword,otp}=request.body;
@@ -71,7 +71,7 @@ export function registerAccessRoutes(app,pool,{authenticate,passwordWork,factor,
   const secret=request.headers.authorization?.match(/^Device ([A-Za-z0-9_-]{43})$/)?.[1];
   const d=await activeDevice(pool,secret);
   if(!d)return err(reply,401,'device_revoked');
-  return {deviceId:d.id,planCode:d.plan_code,expiresAt:d.expires_at,deviceLimit:d.effective_limit};
+  return {deviceId:d.id,planCode:d.plan_code,expiresAt:d.expires_at,lifetime:d.expires_at===null,deviceLimit:d.effective_limit};
  });
  app.delete('/v1/access/devices/:id',{preHandler:authenticate,config:limit,schema:{params:object({id:uuid})}},async(request,reply)=>{
   const db=await pool.connect();

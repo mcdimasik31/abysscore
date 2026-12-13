@@ -85,8 +85,11 @@ test('pre-release lifecycle: all tier limits, session rotation, guest isolation 
     assert.equal(plan.peers.find(x=>x.id===request.id)?.desired,'present');
     assert.equal((await expect(200,'POST','/v1/agent/ack',{...identity,results:[{id:request.id,state:'present'}]},node)).accepted,1);
     await expect(200,'GET',url+'/connection',null,guest);
+    await pool.query("UPDATE vpn_subscriptions SET lifetime=true,expires_at=NULL WHERE account_id=$1",[reg.account.id]);
     const permission=await expect(200,'GET',url+'/authorization',null,guest);
-    assert.ok(permission.remainingSeconds>0&&permission.remainingSeconds<=120);
+    assert.equal(permission.remainingSeconds,120);
+    assert.equal((await expect(200,'GET','/v1/access/device',null,guest)).lifetime,true);
+    await pool.query("UPDATE vpn_subscriptions SET lifetime=false,expires_at=now()+interval '30 days' WHERE account_id=$1",[reg.account.id]);
     // All twenty devices use one source IP. Other devices cannot borrow the request,
     // but their checks must not starve the rightful owner's check.
     for(const device of admitted.slice(1))await expect(403,'GET',url+'/authorization',null,device.auth);

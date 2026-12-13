@@ -443,11 +443,11 @@ export async function makeApp(pool, options = {}) {
   app.get('/v1/subscription',{preHandler:authenticate},async(request,reply)=>{
     const {rows:[row]}=await pool.query('SELECT e.plan_code,e.expires_at,e.effective_limit,a.vpn_key_limit,(SELECT count(*)::int FROM vpn_access_devices d WHERE d.account_id=a.id) AS used FROM vpn_entitlements e JOIN accounts a ON a.id=e.account_id WHERE e.account_id=$1 AND NOT a.disabled',[request.account.id]);
     if(!row)return reply.code(401).send(authError);
-    return {planCode:row.plan_code,expiresAt:row.expires_at,effectiveLimit:row.effective_limit,accountLimit:row.effective_limit,used:row.used,daysRemaining:row.expires_at?Math.max(0,Math.ceil((new Date(row.expires_at).getTime()-Date.now())/86400000)):0};
+    return {planCode:row.plan_code,expiresAt:row.expires_at,lifetime:row.plan_code!=='none'&&row.expires_at===null,effectiveLimit:row.effective_limit,accountLimit:row.effective_limit,used:row.used,daysRemaining:row.expires_at?Math.max(0,Math.ceil((new Date(row.expires_at).getTime()-Date.now())/86400000)):row.plan_code==='none'?0:null};
   });
   app.get('/v1/subscription/history',{preHandler:authenticate},async request=>{
-    const {rows}=await pool.query('SELECT id::text,kind,previous_plan,plan_code,previous_expires_at,expires_at,added_days,source,created_at FROM vpn_subscription_events WHERE account_id=$1 ORDER BY vpn_subscription_events.id DESC LIMIT 50',[request.account.id]);
-    return {events:rows.map(x=>({id:x.id,kind:x.kind,previousPlan:x.previous_plan,planCode:x.plan_code,previousExpiresAt:x.previous_expires_at,expiresAt:x.expires_at,addedDays:x.added_days,source:x.source,createdAt:x.created_at}))};
+    const {rows}=await pool.query('SELECT id::text,kind,previous_plan,plan_code,previous_expires_at,expires_at,added_days,source,created_at,previous_lifetime,lifetime FROM vpn_subscription_events WHERE account_id=$1 ORDER BY vpn_subscription_events.id DESC LIMIT 50',[request.account.id]);
+    return {events:rows.map(x=>({id:x.id,kind:x.kind,previousPlan:x.previous_plan,planCode:x.plan_code,previousExpiresAt:x.previous_expires_at,expiresAt:x.expires_at,addedDays:x.added_days,source:x.source,createdAt:x.created_at,previousLifetime:x.previous_lifetime,lifetime:x.lifetime}))};
   });
   app.get('/v1/vpn/servers',{preHandler:authenticateVpn},async()=>{
     const {rows}=await pool.query(
@@ -505,7 +505,7 @@ export async function makeApp(pool, options = {}) {
     if(!request.accessDevice)return reply.code(403).send({error:'device_authorization_required'});
     if(!enforceBudget(authorizationBudget,request.accessDevice.id,reply))return;
     const {rows:[row]}=await pool.query(
-      "SELECT r.id,LEAST(120,GREATEST(0,floor(extract(epoch FROM(e.expires_at-now())))))::int AS remaining_seconds FROM vpn_enrollment_requests r JOIN vpn_entitlements e ON e.account_id=r.account_id JOIN accounts a ON a.id=r.account_id JOIN vpn_access_devices d ON d.id=r.access_device_id AND d.account_id=r.account_id JOIN vpn_servers s ON s.id=r.server_id JOIN vpn_nodes n ON n.server_id=s.id JOIN vpn_managed_peers m ON m.request_id=r.id AND m.server_id=s.id AND m.public_key=r.public_key WHERE r.id=$1 AND r.account_id=$2 AND d.id=$3 AND d.token_hash=$4 AND NOT a.disabled AND s.enabled AND n.provision_enabled AND NOT m.revoked AND m.confirmed_state='present' AND EXISTS (SELECT 1 FROM vpn_eligible_requests x WHERE x.id=r.id)",
+      "SELECT r.id,CASE WHEN e.plan_code<>'none' AND e.expires_at IS NULL THEN 120 ELSE LEAST(120,GREATEST(0,floor(extract(epoch FROM(e.expires_at-now())))))::int END AS remaining_seconds FROM vpn_enrollment_requests r JOIN vpn_entitlements e ON e.account_id=r.account_id JOIN accounts a ON a.id=r.account_id JOIN vpn_access_devices d ON d.id=r.access_device_id AND d.account_id=r.account_id JOIN vpn_servers s ON s.id=r.server_id JOIN vpn_nodes n ON n.server_id=s.id JOIN vpn_managed_peers m ON m.request_id=r.id AND m.server_id=s.id AND m.public_key=r.public_key WHERE r.id=$1 AND r.account_id=$2 AND d.id=$3 AND d.token_hash=$4 AND NOT a.disabled AND s.enabled AND n.provision_enabled AND NOT m.revoked AND m.confirmed_state='present' AND EXISTS (SELECT 1 FROM vpn_eligible_requests x WHERE x.id=r.id)",
       [request.params.id,request.account.id,request.accessDevice.id,hashToken(request.headers.authorization.slice(7))]);
     if(!row||row.remaining_seconds<1)return reply.code(403).send({error:'vpn_access_denied'});
     return {requestId:row.id,remainingSeconds:row.remaining_seconds};
