@@ -24,6 +24,7 @@ private struct EntryView: View {
             else { StartupView() }
             #endif
         }
+        .font(.manrope(size: 17))
         .preferredColorScheme(appearance == "dark" ? .dark : appearance == "light" ? .light : nil)
         .task {
             guard !ready else { return }

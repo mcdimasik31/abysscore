@@ -25,6 +25,7 @@ android {
     }
     buildFeatures { buildConfig = true }
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/vpnNotices"))
+    sourceSets.getByName("main").assets.srcDir(rootProject.projectDir.resolve("../fonts"))
     compileOptions { isCoreLibraryDesugaringEnabled = true }
 }
 

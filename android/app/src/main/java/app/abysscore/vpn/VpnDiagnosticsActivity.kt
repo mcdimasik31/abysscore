@@ -47,6 +47,9 @@ class VpnDiagnosticsActivity : Activity() {
         } }; root.addView(connectButton)
         deleteButton = Button(this).apply { text = "Удалить профиль"; setOnClickListener { VpnProfileStore.delete(this@VpnDiagnosticsActivity) } }; root.addView(deleteButton)
         root.addView(Button(this).apply { text = "Назад"; setOnClickListener { finish() } })
+        for (index in 0 until root.childCount) {
+            (root.getChildAt(index) as? TextView)?.let { Manrope.apply(it, if (it is Button) 600 else 400); it.gravity = android.view.Gravity.CENTER }
+        }
         setContentView(ScrollView(this).apply { addView(root) })
     }
     private fun requestConnect() {

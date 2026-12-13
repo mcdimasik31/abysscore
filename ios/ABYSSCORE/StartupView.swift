@@ -23,7 +23,7 @@ struct StartupView: View {
 
                 var wordmark = artwork
                 let name = wordmark.resolve(
-                    Text("ABYSSCORE").font(.custom("Arial-BoldMT", size: 100))
+                    Text("ABYSSCORE").font(.manrope(size: 100, weight: .extraBold))
                         .foregroundColor(foreground)
                 )
                 let nameWidth = name.measure(in: CGSize(width: 1152, height: 200)).width
@@ -33,17 +33,17 @@ struct StartupView: View {
 
                 artwork.draw(
                     Text("СВОБОДА БЕЗ ГРАНИЦ")
-                        .font(.custom("ArialMT", size: 38)).foregroundColor(foreground),
+                        .font(.manrope(size: 38)).foregroundColor(foreground),
                     at: CGPoint(x: 576, y: 1380), anchor: .center
                 )
                 artwork.draw(
                     Text("ЗАЩИТА БЕЗ УСИЛИЙ")
-                        .font(.custom("ArialMT", size: 38)).foregroundColor(foreground),
+                        .font(.manrope(size: 38)).foregroundColor(foreground),
                     at: CGPoint(x: 576, y: 1432), anchor: .center
                 )
                 context.draw(
                     Text("Версия \(version)")
-                        .font(.system(size: 48 * scale, weight: .light))
+                        .font(.manrope(size: 48 * scale, weight: .light))
                         .foregroundColor(foreground),
                     at: CGPoint(x: size.width / 2, y: size.height * 0.921),
                     anchor: .center

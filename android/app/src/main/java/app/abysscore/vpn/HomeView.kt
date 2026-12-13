@@ -53,7 +53,7 @@ class HomeView(private val activity: Activity, private val session: AuthReply?, 
     private val overlay=FrameLayout(activity).apply { isClickable=true; isFocusableInTouchMode=true; visibility=GONE }
     private val gateArtwork=SubscriptionGateArtwork(activity)
     private val pageView=LinearLayout(activity).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER; visibility=GONE }
-    private val errorLabel=TextView(activity).apply { textSize=13f; gravity=Gravity.CENTER; setPadding(12,0,12,0)
+    private val errorLabel=TextView(activity).apply { textSize=13f; Manrope.apply(this); gravity=Gravity.CENTER; setPadding(dp(12f),0,dp(12f),0)
         accessibilityLiveRegion=ACCESSIBILITY_LIVE_REGION_POLITE }
     private val buy=hit("Купить подписку") { showPage("purchase") }
     private val power=hit("Включить VPN") { power() }
@@ -78,11 +78,11 @@ class HomeView(private val activity: Activity, private val session: AuthReply?, 
         gateArtwork.importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_YES
         addTarget(power,RectF(312f,248f,840f,776f))
         addTarget(hit("Переключить тему") { changeTheme() },RectF(970f,15f,1135f,175f))
-        addTarget(hit("Обновить подписку") { refresh() },RectF(917f,1200f,1060f,1330f))
-        addTarget(hit("Измерить задержку до сервера") { measurePing(true) },RectF(774f,1200f,917f,1330f))
-        addTarget(hit("Главная") { page=null; update() },RectF(70f,1680f,390f,2048f))
-        addTarget(hit("Профиль") { showPage("profile") },RectF(405f,1710f,720f,2020f))
-        addTarget(hit("Настройки") { showPage("settings") },RectF(735f,1710f,1090f,2020f))
+        addTarget(hit("Обновить подписку") { refresh() },RectF(917f,1210f,1060f,1350f))
+        addTarget(hit("Измерить задержку до сервера") { measurePing(true) },RectF(774f,1210f,917f,1350f))
+        addTarget(hit("Главная") { page=null; update() },RectF(36f,1680f,396f,2048f))
+        addTarget(hit("Профиль") { showPage("profile") },RectF(396f,1680f,756f,2048f))
+        addTarget(hit("Настройки") { showPage("settings") },RectF(756f,1680f,1116f,2048f))
         board.addView(errorLabel); targets.add(errorLabel to RectF(100f,1490f,1052f,1620f))
         if(preview) {
             val now=System.currentTimeMillis()
@@ -229,9 +229,9 @@ class HomeView(private val activity: Activity, private val session: AuthReply?, 
         page=value; pageView.removeAllViews()
         val ink=if(dark)Color.WHITE else Color.BLACK; val paper=if(dark)Color.BLACK else Color.WHITE
         pageView.setBackgroundColor(paper); pageView.setPadding(dp(24f),dp(32f),dp(24f),dp(32f))
-        fun label(value:String,size:Float) { pageView.addView(TextView(activity).apply { text=value; textSize=size; setTextColor(ink); gravity=Gravity.CENTER; setPadding(0,dp(8f),0,dp(12f)) }) }
+        fun label(value:String,size:Float) { pageView.addView(TextView(activity).apply { text=value; textSize=size; Manrope.apply(this,if(size>=26f)700 else 400); setTextColor(ink); gravity=Gravity.CENTER; setPadding(0,dp(10f),0,dp(10f)) }) }
         fun action(value:String,run:()->Unit) { pageView.addView(Button(activity).apply {
-            text=value; isAllCaps=false; setTextColor(paper); background=GradientDrawable().apply { setColor(ink); cornerRadius=dp(14f).toFloat() }
+            text=value; isAllCaps=false; Manrope.apply(this,600); gravity=Gravity.CENTER; setTextColor(paper); background=GradientDrawable().apply { setColor(ink); cornerRadius=dp(14f).toFloat() }
             setPadding(dp(24f),0,dp(24f),0); setOnClickListener { run() }
         },LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT,dp(48f)).apply { topMargin=dp(16f); gravity=Gravity.CENTER_HORIZONTAL }) }
         label(when(value){"purchase"->"Покупка подписки";"profile"->"Профиль";else->"Настройки"},26f)

@@ -3,9 +3,9 @@ name: Сборка Android и iOS
 on:
   push:
     branches: [main]
-    paths: ["android/**", "ios/**", "third_party/**", ".gitmodules", "scripts/*bridge*", "scripts/prepare-*", "scripts/test-mobile-auth.swift", ".github/workflows/build.yml"]
+    paths: ["android/**", "ios/**", "fonts/**", "third_party/**", ".gitmodules", "scripts/*bridge*", "scripts/prepare-*", "scripts/test-mobile-auth.swift", ".github/workflows/build.yml"]
   pull_request:
-    paths: ["android/**", "ios/**", "third_party/**", ".gitmodules", "scripts/*bridge*", "scripts/prepare-*", ".github/workflows/build.yml"]
+    paths: ["android/**", "ios/**", "fonts/**", "third_party/**", ".gitmodules", "scripts/*bridge*", "scripts/prepare-*", ".github/workflows/build.yml"]
   workflow_dispatch:
     inputs:
       api_url:
@@ -59,6 +59,9 @@ jobs:
               for abi in ('arm64-v8a','armeabi-v7a','x86_64'):
                   assert 'lib/'+abi+'/libwg-go.so' in apk.namelist(), abi
               assert 'assets/THIRD_PARTY_NOTICES.txt' in apk.namelist()
+              for name in ('Variable','Light','Regular','Medium','SemiBold','Bold','ExtraBold'):
+                  assert 'assets/manrope/Manrope-'+name+'.ttf' in apk.namelist(), name
+              assert 'assets/manrope/OFL.txt' in apk.namelist()
           PYAPK
       - uses: actions/upload-artifact@v4
         with:
@@ -116,6 +119,17 @@ jobs:
       - name: Проверить встраивание Packet Tunnel
         run: test -f ios/build-device/Build/Products/Debug-iphoneos/ABYSSCORE.app/PlugIns/PacketTunnel.appex/PacketTunnel
 
+      - name: Проверить ресурсы Manrope в iOS
+        run: |
+          python3 - <<'PYFONT'
+          from pathlib import Path
+          import plistlib
+          app=Path("ios/build/Build/Products/Debug-iphonesimulator/ABYSSCORE.app")
+          names=["Manrope-"+x+".ttf" for x in ("Variable","Light","Regular","Medium","SemiBold","Bold","ExtraBold")]
+          assert set(plistlib.loads((app/"Info.plist").read_bytes())["UIAppFonts"]) == set(names)
+          for name in names: assert (app/name).is_file(),name
+          assert (app/"OFL.txt").is_file()
+          PYFONT
       - name: Снять главную в iOS Simulator
         run: python3 scripts/capture-ios-home.py
       - uses: actions/upload-artifact@v4

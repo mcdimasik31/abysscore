@@ -60,7 +60,7 @@ class EmailVerificationDialog(private val activity:Activity,private val source:V
             contentDescription="Код подтверждения почты из 6 цифр"
             inputType=android.text.InputType.TYPE_CLASS_NUMBER
             filters=arrayOf(InputFilter.LengthFilter(6))
-            setSingleLine(true);setBackgroundColor(Color.TRANSPARENT);setTextColor(Color.TRANSPARENT)
+            setSingleLine(true);Manrope.apply(this);gravity=Gravity.CENTER;setBackgroundColor(Color.TRANSPARENT);setTextColor(Color.TRANSPARENT)
             isCursorVisible=false;isSaveEnabled=false;importantForAutofill=View.IMPORTANT_FOR_AUTOFILL_YES
             imeOptions=android.view.inputmethod.EditorInfo.IME_ACTION_DONE
             addTextChangedListener(object:TextWatcher {
@@ -169,28 +169,29 @@ class EmailVerificationDialog(private val activity:Activity,private val source:V
             canvas.drawPath(shield,paint);paint.color=ink;paint.style=Paint.Style.STROKE;paint.strokeWidth=16f
             val check=Path().apply {moveTo(573f,134f);lineTo(593f,154f);lineTo(630f,115f)};canvas.drawPath(check,paint);paint.style=Paint.Style.FILL
             fun text(value:String,y:Float,size:Float,bold:Boolean=false,color:Int=ink) {
-                paint.color=color;paint.textSize=size;paint.textAlign=Paint.Align.CENTER;paint.typeface=if(bold)Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-                canvas.drawText(value,600f,y,paint)
+                paint.color=color;paint.textSize=size;paint.textAlign=Paint.Align.CENTER;paint.typeface=Manrope.font(context,if(bold)700 else 400)
+                canvas.drawText(value,600f,Manrope.baseline(paint,y),paint)
             }
-            text("Введите код",442f,94f,true)
+            text("Введите код",405f,94f,true)
             for(i in 0..5) {
                 val x=125f+i*147f+if(i>=3)74f else 0f
                 paint.color=ink;canvas.drawPath(HomeGraphics.squircle(RectF(x,513f,x+138f,651f)),paint)
                 paint.color=if(i<code.length)paper else if(dark)0xFF666666.toInt() else 0xFFAAAAAA.toInt()
-                paint.textSize=96f;paint.textAlign=Paint.Align.CENTER;paint.typeface=Typeface.DEFAULT_BOLD
-                canvas.drawText(if(i<code.length)code[i].toString() else (i+1).toString(),x+69f,619f,paint)
+                paint.textSize=96f;paint.textAlign=Paint.Align.CENTER;paint.typeface=Manrope.font(context,700)
+                canvas.drawText(if(i<code.length)code[i].toString() else (i+1).toString(),x+69f,Manrope.baseline(paint,582f),paint)
             }
-            text("−",614f,70f)
-            text("Код отправлен на указанную почту.",734f,42f,color=if(dark)Color.DKGRAY else Color.LTGRAY)
+            text("−",582f,70f)
+            text("Код отправлен на указанную почту.",716f,42f,color=if(dark)Color.DKGRAY else Color.LTGRAY)
             val seconds=max(0,(deadline-SystemClock.elapsedRealtime())/1000)
-            text("Действует ещё %02d:%02d".format(seconds/60,seconds%60),792f,42f,color=if(dark)Color.DKGRAY else Color.LTGRAY)
+            text("Действует ещё %02d:%02d".format(seconds/60,seconds%60),774f,42f,color=if(dark)Color.DKGRAY else Color.LTGRAY)
             paint.color=ink;canvas.drawPath(HomeGraphics.squircle(RectF(375f,858f,825f,1011f)),paint)
-            text(if(busy)"Подождите…" else "Подтвердить",957f,57f,true,paper)
-            text("Отменить регистрацию",1106f,55f,true)
+            text(if(busy)"Подождите…" else "Подтвердить",934.5f,57f,true,paper)
+            text("Отменить регистрацию",1082.5f,55f,true)
             val wait=max(0,(deadline-840000-SystemClock.elapsedRealtime()+999)/1000)
             val resendLabel=if(seconds==0L)"Код истёк" else if(wait>0)"Отправить код через $wait с" else "Отправить код повторно"
-            text(resendLabel,1210f,43f,true,if(canResend() && !busy)ink else if(dark)Color.DKGRAY else Color.LTGRAY)
+            text(resendLabel,1190f,43f,true,if(canResend() && !busy)ink else if(dark)Color.DKGRAY else Color.LTGRAY)
             if(status.isNotEmpty()) {
+                paint.textSize=28f;paint.typeface=Manrope.font(context)
                 val statusSize=min(28f,28f*1000f/max(1000f,paint.measureText(status)))
                 text(status,1305f,statusSize,color=if(dark)Color.DKGRAY else Color.LTGRAY)
             }

@@ -72,7 +72,7 @@ class AuthForm(
     }
     private fun text(value: String, size: Float, bold: Boolean = false) = TextView(activity).apply {
         text = value; setTextColor(ink); textSize = size
-        typeface = Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
+        Manrope.apply(this, if (bold) 700 else 400)
         gravity = Gravity.CENTER
     }
     private fun render() {
@@ -98,7 +98,7 @@ class AuthForm(
         }
         toolbar.addView(theme, LinearLayout.LayoutParams(dp(48f), dp(48f)))
         root.addView(toolbar)
-        root.addView(Space(activity), LinearLayout.LayoutParams(1, dp(if (login) 25f else 30f)))
+        root.addView(Space(activity), LinearLayout.LayoutParams(1, dp(24f)))
         val logo = object : View(activity) {
             private val image = requireNotNull(activity.getDrawable(R.drawable.startup_logo)).mutate().apply { setTint(ink) }
             override fun onDraw(canvas: Canvas) {
@@ -109,15 +109,13 @@ class AuthForm(
                 canvas.restoreToCount(save)
             }
         }
-        root.addView(logo, LinearLayout.LayoutParams(dp(if (login) 102f else 110f), dp(if (login) 79f else 85f)).apply { gravity = Gravity.CENTER_HORIZONTAL })
-        root.addView(text(if (session != null) "ABYSSCORE" else if (login) "АВТОРИЗАЦИЯ" else "РЕГИСТРАЦИЯ", if (login) 24f else 26f, true),
-            LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(if (login) 32f else 64f)).apply {
-                if (login) topMargin = dp(18f)
-            })
-        root.addView(Space(activity), LinearLayout.LayoutParams(1, dp(if (login) 28f else 24f)))
+        root.addView(logo, LinearLayout.LayoutParams(dp(110f), dp(85f)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        root.addView(text(if (session != null) "ABYSSCORE" else if (login) "АВТОРИЗАЦИЯ" else "РЕГИСТРАЦИЯ", 26f, true).apply { minHeight = dp(48f); setSingleLine(true); setAutoSizeTextTypeUniformWithConfiguration(18,26,1,TypedValue.COMPLEX_UNIT_SP) },
+            LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(48f)).apply { topMargin = dp(12f) })
+        root.addView(Space(activity), LinearLayout.LayoutParams(1, dp(24f)))
         val form = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         val screenWidth = resources.displayMetrics.widthPixels / resources.displayMetrics.density
-        root.addView(form, LinearLayout.LayoutParams(dp(min(380f, max(240f, screenWidth * 0.67f))), LayoutParams.WRAP_CONTENT).apply {
+        root.addView(form, LinearLayout.LayoutParams(dp(minOf(380f, max(0f, screenWidth - 40f), max(280f, screenWidth * 0.82f))), LayoutParams.WRAP_CONTENT).apply {
             gravity = Gravity.CENTER_HORIZONTAL
         })
         message = text(notice, 14f).apply {
@@ -145,15 +143,15 @@ class AuthForm(
         if(login && otpRequired) otpField=field(form,"Код аутентификатора","6 цифр","otp",
             InputType.TYPE_CLASS_NUMBER,otpValue).apply { filters=arrayOf(android.text.InputFilter.LengthFilter(6));importantForAutofill=View.IMPORTANT_FOR_AUTOFILL_NO }
         if (login) {
-            val links = LinearLayout(activity).apply { gravity = Gravity.TOP }
+            val links = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
             val recovery = text("Забыли пароль?", 14f).apply {
-                minHeight = dp(44f); gravity = Gravity.TOP or Gravity.START
-                setPadding(0, dp(4f), 0, 0); isEnabled = !busy
+                minHeight = dp(44f); gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                setPadding(0, 0, 0, 0); isEnabled = !busy
                 setOnClickListener { showPasswordRecovery() }
             }
             val register = text("Создать аккаунт", 14f).apply {
-                minHeight = dp(44f); gravity = Gravity.TOP or Gravity.END
-                setPadding(0, dp(4f), 0, 0); isEnabled = !busy
+                minHeight = dp(44f); gravity = Gravity.CENTER_VERTICAL or Gravity.END
+                setPadding(0, 0, 0, 0); isEnabled = !busy
                 setOnClickListener { switchMode() }
             }
             links.addView(recovery, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
@@ -209,18 +207,19 @@ class AuthForm(
         })
     }
     private fun field(parent: LinearLayout, title: String, hintText: String, icon: String, type: Int, initial: String): EditText {
-        val row = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
+        val row = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(40f) }
         val label = text(title, 17f).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }
         row.addView(AuthIcon(activity, icon, ink, paper), LinearLayout.LayoutParams(dp(30f), dp(30f)))
         row.addView(label, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = dp(14f) })
-        parent.addView(row, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(if (login) 32f else 40f)))
+        parent.addView(row, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         val input = EditText(activity).apply {
             id = View.generateViewId()
             inputType = type
             setSingleLine(true); setText(initial); hint = hintText; textSize = 14f
+            Manrope.apply(this); gravity = Gravity.START or Gravity.CENTER_VERTICAL; minHeight = dp(48f)
             setTextColor(ink); setHintTextColor(if (dark) 0xFFAAAAAA.toInt() else 0xFF666666.toInt())
             background = rounded(if (dark) 0xFF333333.toInt() else 0xFFD9D9D9.toInt(), 14f)
-            setPadding(dp(10f), 0, dp(10f), 0)
+            setPadding(dp(12f), dp(8f), dp(12f), dp(8f))
             isEnabled = !busy; isSaveEnabled = false
             setAutofillHints(when (icon) { "email" -> AUTOFILL_HINT_EMAIL_ADDRESS; "lock" -> AUTOFILL_HINT_PASSWORD; else -> AUTOFILL_HINT_USERNAME })
             imeOptions = if (icon == "lock") EditorInfo.IME_ACTION_GO else EditorInfo.IME_ACTION_NEXT
@@ -230,14 +229,14 @@ class AuthForm(
             contentDescription = title
         }
         label.labelFor = input.id
-        parent.addView(input, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(if (login) 44f else 48f)).apply {
-            topMargin = dp(8f); bottomMargin = dp(if (login) 2f else 10f)
+        parent.addView(input, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(6f); bottomMargin = dp(10f)
         })
         return input
     }
     private fun action(title: String, run: () -> Unit) = Button(activity).apply {
-        text = title; isAllCaps = false; textSize = 20f
-        typeface = Typeface.DEFAULT_BOLD
+        text = title; isAllCaps = false; textSize = 18f
+        Manrope.apply(this, 700); gravity = Gravity.CENTER
         setTextColor(paper); background = rounded(ink, 13f)
         setPadding(dp(16f), 0, dp(16f), 0); minHeight = dp(48f); minWidth = dp(94f)
         isEnabled = !busy

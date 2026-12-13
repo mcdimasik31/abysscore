@@ -65,12 +65,12 @@ internal class HomeArtwork(context: Context) : View(context) {
         fun rect(x: Float,y: Float,w: Float,h: Float)=RectF(x*sx,y*sy,(x+w)*sx,y*sy+h*sx)
         fun text(value: String,x: Float,y: Float,size: Float,bold: Boolean=false,color: Int=ink,align: Paint.Align=Paint.Align.CENTER) {
             paint.style=Paint.Style.FILL; paint.color=color; paint.textSize=size*sx; paint.textAlign=align
-            paint.typeface=if(bold) Typeface.DEFAULT_BOLD else Typeface.create("sans-serif",Typeface.NORMAL)
-            canvas.drawText(value,x*sx,y*sy,paint)
+            paint.typeface=Manrope.font(context,if(bold)700 else 400)
+            canvas.drawText(value,x*sx,Manrope.baseline(paint,y*sy),paint)
         }
         fun row(label: String,value: String,y: Float) {
-            paint.textSize=52*sx; paint.typeface=Typeface.DEFAULT
-            val labelWidth=paint.measureText(label); paint.typeface=Typeface.DEFAULT_BOLD
+            paint.textSize=52*sx; paint.typeface=Manrope.font(context)
+            val labelWidth=paint.measureText(label); paint.typeface=Manrope.font(context,700)
             val valueWidth=paint.measureText(value); val left=width/2-(labelWidth+valueWidth)/2
             text(label,left/sx,y,52f,align=Paint.Align.LEFT)
             text(value,(left+labelWidth)/sx,y,52f,true,align=Paint.Align.LEFT)
@@ -81,12 +81,12 @@ internal class HomeArtwork(context: Context) : View(context) {
         paint.style=Paint.Style.STROKE; paint.color=0xFFB4B4B4.toInt(); paint.strokeWidth=20*sx
         canvas.drawCircle(width/2f,512*sy,254*sx,paint)
         HomeGraphics.icon(canvas,RectF(472*sx,512*sy-104*sx,680*sx,512*sy+104*sx),"power",paper,ink)
-        text(powerLabel,576f,914f,76f,true)
-        row("Подписка: ",snapshot?.subscription?.plan ?: "—",1085f)
-        row("Срок подписки: ",snapshot?.remaining(SystemClock.elapsedRealtime()) ?: "—",1155f)
-        text("Протокол ${snapshot?.protocol ?: "AmneziaWG"}",260f,1292f,31f,align=Paint.Align.LEFT)
-        HomeGraphics.icon(canvas,rect(842f,1250f,58f,58f),"gauge",latencyColor,paper)
-        HomeGraphics.icon(canvas,rect(934f,1250f,58f,58f),"refresh",ink,paper)
+        text(powerLabel,576f,890f,76f,true)
+        row("Подписка: ",snapshot?.subscription?.plan ?: "—",1067f)
+        row("Срок подписки: ",snapshot?.remaining(SystemClock.elapsedRealtime()) ?: "—",1137f)
+        text("Протокол ${snapshot?.protocol ?: "AmneziaWG"}",260f,1280f,31f,align=Paint.Align.LEFT)
+        HomeGraphics.icon(canvas,RectF(816*sx,1280*sy-29*sx,874*sx,1280*sy+29*sx),"gauge",latencyColor,paper)
+        HomeGraphics.icon(canvas,RectF(959*sx,1280*sy-29*sx,1017*sx,1280*sy+29*sx),"refresh",ink,paper)
         val flag=rect(122f,1329f,110f,110f); val path=HomeGraphics.squircle(flag)
         val save=canvas.save(); canvas.clipPath(path)
         for((i,color) in listOf(Color.BLACK,0xFFDD0000.toInt(),0xFFFFCE00.toInt()).withIndex()) {
@@ -97,12 +97,14 @@ internal class HomeArtwork(context: Context) : View(context) {
         paint.color=ink; paint.style=Paint.Style.STROKE; paint.strokeWidth=3*sx; canvas.drawPath(path,paint)
         paint.style=Paint.Style.FILL; paint.color=if(dark)0xFF333333.toInt() else 0xFFD9D9D9.toInt()
         canvas.drawRoundRect(rect(260f,1329f,770f,110f),42*sx,42*sx,paint)
-        text(snapshot?.countryName ?: "Германия",292f,1405f,52f,true,align=Paint.Align.LEFT)
-        text(pingMs?.let { "$it мс" } ?: "— мс",998f,1405f,50f,color=latencyColor,align=Paint.Align.RIGHT)
+        val countryCentre=flag.centerY()/sy
+        text(snapshot?.countryName ?: "Германия",292f,countryCentre,52f,true,align=Paint.Align.LEFT)
+        text(pingMs?.let { "$it мс" } ?: "— мс",998f,countryCentre,50f,color=latencyColor,align=Paint.Align.RIGHT)
         paint.color=ink; canvas.drawRoundRect(RectF(34*sx,1804*sy,1118*sx,height+180*sx),130*sx,130*sx,paint)
-        val nav=listOf(Triple(134f,1705f,200f),Triple(489f,1742f,126f),Triple(817f,1742f,126f))
+        val nav=listOf(216f to 200f,576f to 126f,936f to 126f)
         for((i,item) in nav.withIndex()) {
-            val badge=rect(item.first,item.second,item.third,item.third)
+            val cx=item.first*sx; val radius=item.second*sx/2; val cy=1805*sy
+            val badge=RectF(cx-radius,cy-radius,cx+radius,cy+radius)
             paint.color=paper; canvas.drawPath(HomeGraphics.squircle(badge),paint)
             paint.color=ink; paint.style=Paint.Style.STROKE; paint.strokeWidth=(if(i==0)8 else 5)*sx
             canvas.drawPath(HomeGraphics.squircle(badge),paint); paint.style=Paint.Style.FILL
@@ -110,9 +112,9 @@ internal class HomeArtwork(context: Context) : View(context) {
             HomeGraphics.icon(canvas,RectF(badge.left+inset,badge.top+inset,badge.right-inset,badge.bottom-inset),
                 listOf("home","person","settings")[i],ink,paper)
         }
-        text("Главная",234f,1980f,52f,color=paper)
-        text("Профиль",553f,1943f,52f,color=paper)
-        text("Настройки",880f,1943f,52f,color=paper)
+        text("Главная",216f,1962f,48f,color=paper)
+        text("Профиль",576f,1962f,48f,color=paper)
+        text("Настройки",936f,1962f,48f,color=paper)
         if(preview) text("Предпросмотр",576f,55f,28f,color=0xFF888888.toInt())
     }
 }
@@ -130,15 +132,15 @@ internal class SubscriptionGateArtwork(context: Context) : View(context) {
         HomeGraphics.icon(canvas,RectF(500f,20f,700f,215f),"key",ink,paper)
         fun text(value: String,y: Float,size: Float,bold: Boolean,color: Int) {
             p.textAlign=Paint.Align.CENTER; p.color=color; p.textSize=size
-            p.typeface=if(bold)Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-            canvas.drawText(value,600f,y,p)
+            p.typeface=Manrope.font(context,if(bold)700 else 400)
+            canvas.drawText(value,600f,Manrope.baseline(p,y),p)
         }
-        text("У вас ещё нет",440f,96f,true,paper); text("подписки!",570f,96f,true,paper)
+        text("У вас ещё нет",405f,96f,true,paper); text("подписки!",535f,96f,true,paper)
         val secondary=if(dark)0xFF737373.toInt() else 0xFFAAAAAA.toInt()
-        text("Приобретите подписку чтобы пользоваться",730f,47f,false,secondary)
-        text("сервисом VPN от ABYSSCORE",795f,47f,false,secondary)
+        text("Приобретите подписку чтобы пользоваться",710f,47f,false,secondary)
+        text("сервисом VPN от ABYSSCORE",775f,47f,false,secondary)
         p.color=paper; canvas.drawPath(HomeGraphics.squircle(RectF(375f,930f,825f,1083f)),p)
-        text("Купить",1028f,62f,true,ink)
+        text("Купить",1006.5f,62f,true,ink)
         canvas.restoreToCount(save)
     }
 }

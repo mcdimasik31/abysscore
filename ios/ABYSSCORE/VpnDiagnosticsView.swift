@@ -26,7 +26,7 @@ struct VpnDiagnosticsView: View {
                         .disabled(vpn.running || vpn.busy || !vpn.hasProfile)
                 }
                 Text("Это экран проверки подключения. Он не заменяет будущий главный экран.")
-            }.navigationTitle("ABYSSCORE")
+            }.font(.manrope(size: 16)).navigationTitle("ABYSSCORE")
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.data], allowsMultipleSelection: false) { result in
             do {

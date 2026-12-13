@@ -29,15 +29,18 @@ struct HomeView: View {
                 if let page { placeholder(page) }
                 else {
                     ZStack {
+                        ScrollView(.vertical,showsIndicators:false) {
                         HomeArtwork(dark:dark,reply:model.reply,pingMs:model.pingMs,
                             powerLabel:vpn.running && !model.isPreview ? (vpn.stats.handshake>0 ? "Выключить":"Подключение…"):"Включить",
                             preview:model.isPreview,power:{ Task { await model.connect(vpn) } },
                             theme:{ changeTheme() },
                             refresh:{ Task { await model.refresh();await model.measurePing() } },latency:{ Task { await model.measurePing() } },
                             profile:{ page="profile" },settings:{ page="settings" })
+                            .frame(width:geo.size.width,height:max(geo.size.height,geo.size.width*2048/1152))
+                        }
                         if model.refreshing || model.loadingError != nil {
                             Text(model.refreshing ? "Обновление подписки…":model.loadingError ?? "")
-                                .font(.system(size:13)).multilineTextAlignment(.center)
+                                .font(.manrope(size:13)).multilineTextAlignment(.center)
                                 .frame(width:geo.size.width*0.82).position(x:geo.size.width/2,y:geo.size.height*0.75)
                         }
                     }.blur(radius:model.purchaseRequired ? 14:0)
@@ -82,10 +85,10 @@ struct HomeView: View {
     private func placeholder(_ value:String)->some View {
         VStack(spacing:24) {
             Text(value=="purchase" ? "Покупка подписки":value=="profile" ? "Профиль":"Настройки")
-                .font(.system(size:26,weight:.bold))
-            if value=="purchase" { Text("Этот раздел скоро появится").font(.system(size:17)) }
+                .font(.manrope(size:26,weight:.bold))
+            if value=="purchase" { Text("Этот раздел скоро появится").font(.manrope(size:17)) }
             if value=="profile" {
-                Text(model.username).font(.system(size:20))
+                Text(model.username).font(.manrope(size:20))
                 action("Выйти") { Task { vpn.disconnect();if await model.logout() { signedOut() } } }
             }
             if value=="settings" { action(dark ? "Светлая тема":"Тёмная тема") { changeTheme() } }
@@ -97,7 +100,7 @@ struct HomeView: View {
     }
     private func action(_ title:String,run:@escaping()->Void)->some View {
         Button(action:run) {
-            Text(title).font(.system(size:18,weight:.bold)).foregroundStyle(paper)
+            Text(title).font(.manrope(size:18,weight:.bold)).foregroundStyle(paper)
                 .padding(.horizontal,24).frame(minHeight:48).background(ink,in:RoundedRectangle(cornerRadius:14))
         }
     }

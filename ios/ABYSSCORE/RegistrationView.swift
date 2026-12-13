@@ -68,7 +68,7 @@ struct RegistrationView: View {
                 VStack(spacing: 0) {
                     header
                     form
-                        .frame(width: min(380, max(240, geometry.size.width * 0.67)))
+                        .frame(width: min(380, max(0, geometry.size.width - 40), max(280, geometry.size.width * 0.82)))
                         .disabled(busy).padding(.bottom, 32)
                 }.padding(.top, 12)
             }.scrollDismissesKeyboard(.interactively)
@@ -97,24 +97,24 @@ struct RegistrationView: View {
                 .accessibilityLabel(dark ? "Включить светлую тему" : "Включить тёмную тему")
                 .disabled(busy)
             }.padding(.horizontal, 16)
-            Color.clear.frame(height: login ? 25 : 30)
-            LogoMark(color: ink).frame(width: login ? 102 : 110, height: login ? 79 : 85)
+            Color.clear.frame(height: 24)
+            LogoMark(color: ink).frame(width: 110, height: 85)
             Text(session != nil ? "ABYSSCORE" : login ? "АВТОРИЗАЦИЯ" : "РЕГИСТРАЦИЯ")
-                .font(.system(size: login ? 24 : 26, weight: .bold))
+                .font(.manrope(size: 26, weight: .bold))
                 .lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 20)
-                .frame(height: login ? 32 : 64).padding(.top, login ? 18 : 0)
+                .frame(minHeight: 48).padding(.top, 12)
                 .accessibilityAddTraits(.isHeader)
-            Color.clear.frame(height: login ? 28 : 24)
+            Color.clear.frame(height: 24)
         }
     }
     private var form: some View {
         VStack(spacing: 0) {
             if !notice.isEmpty {
-                Text(notice).font(.system(size: 14))
+                Text(notice).font(.manrope(size: 14))
                     .multilineTextAlignment(.center).padding(.bottom, 12)
             }
             if let current = session {
-                Text("Здравствуйте, \(current.user.username)").font(.title3.bold())
+                Text("Здравствуйте, \(current.user.username)").font(.manrope(size: 20, weight: .bold))
                 Text("Вы вошли в аккаунт").padding(.top, 8)
                 submitButton("Выйти") { logout() }.padding(.top, 24)
             } else {
@@ -161,23 +161,21 @@ struct RegistrationView: View {
                     .modifier(AuthFieldStyle(paper:fieldColor,ink:ink,compact:login))
             }
             if login {
-                HStack(alignment: .top, spacing: 8) {
+                HStack(alignment: .center, spacing: 8) {
                     Button { showPasswordRecovery = true } label: {
                         Text("Забыли пароль?").multilineTextAlignment(.leading)
-                            .padding(.top, 4)
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .topLeading)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             .contentShape(Rectangle())
                     }
                     Button { switchMode() } label: {
                         Text("Создать аккаунт").multilineTextAlignment(.trailing)
-                            .padding(.top, 4)
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .topTrailing)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .trailing)
                             .contentShape(Rectangle())
                     }
-                }.font(.system(size: 14))
+                }.font(.manrope(size: 14))
             } else {
                 Button("Уже есть аккаунт?") { switchMode() }
-                    .font(.system(size: 15)).frame(minHeight: 48)
+                    .font(.manrope(size: 15)).frame(minHeight: 48)
             }
             submitButton(busy ? "Подождите…" : login ? "Войти" : "Создать") { submit() }
                 .padding(.top, login ? 0 : 16)
@@ -195,13 +193,13 @@ struct RegistrationView: View {
             Image(systemName: symbol).font(.system(size: 18, weight: .bold))
                 .foregroundStyle(paper).frame(width: 30, height: 30)
                 .background(ink, in: RoundedRectangle(cornerRadius: 8)).accessibilityHidden(true)
-            Text(title).font(.system(size: 17))
+            Text(title).font(.manrope(size: 17))
             Spacer(minLength: 0)
-        }.frame(minHeight: login ? 32 : 40)
+        }.frame(minHeight: 40)
     }
     private func submitButton(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.system(size: 20, weight: .bold))
+            Text(title).font(.manrope(size: 18, weight: .bold))
                 .foregroundStyle(paper).padding(.horizontal, 16).frame(minHeight: 48)
                 .background(ink, in: RoundedRectangle(cornerRadius: 13))
         }.disabled(busy)
@@ -314,10 +312,10 @@ private struct AuthFieldStyle: ViewModifier {
     let ink: Color
     let compact: Bool
     func body(content: Content) -> some View {
-        content.font(.system(size: 14)).foregroundStyle(ink)
-            .padding(.horizontal, 10).frame(minHeight: compact ? 44 : 48)
+        content.font(.manrope(size: 14)).foregroundStyle(ink)
+            .padding(.horizontal, 12).padding(.vertical, 8).frame(minHeight: 48, alignment: .center)
             .background(paper, in: RoundedRectangle(cornerRadius: 14))
-            .padding(.top, 8).padding(.bottom, compact ? 2 : 10)
+            .padding(.top, 6).padding(.bottom, 10)
     }
 }
 private struct LogoMark: View {

@@ -42,24 +42,24 @@ class StartupView(context: Context) : View(context) {
         logo.setBounds(0, 0, 1152, 2048)
         logo.draw(canvas)
 
-        paint.typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        paint.typeface = Manrope.font(context, 800)
         paint.textSize = 100f
         paint.textScaleX = 600f / paint.measureText(context.getString(R.string.app_name))
         drawCentered(canvas, context.getString(R.string.app_name), 576f, 1216f)
         paint.textScaleX = 1f
-        paint.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        paint.typeface = Manrope.font(context)
         paint.textSize = 38f
         drawCentered(canvas, context.getString(R.string.startup_tagline_first), 576f, 1380f)
         drawCentered(canvas, context.getString(R.string.startup_tagline_second), 576f, 1432f)
         canvas.restoreToCount(checkpoint)
 
-        paint.typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+        paint.typeface = Manrope.font(context, 300)
         paint.textSize = 48f * scale
         drawCentered(canvas, versionLabel, width / 2f, height * 0.921f)
     }
 
     private fun drawCentered(canvas: Canvas, text: String, x: Float, y: Float) {
-        val baseline = y - (paint.ascent() + paint.descent()) / 2f
+        val baseline = Manrope.baseline(paint, y)
         canvas.drawText(text, x, baseline, paint)
     }
 }

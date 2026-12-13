@@ -23,6 +23,9 @@ targets:
       - ABYSSCORE
       - Shared
       - GeneratedSources
+      - path: ../fonts/manrope
+        type: group
+        buildPhase: resources
     dependencies:
       - package: WireGuardKit
       - target: PacketTunnel
@@ -36,6 +39,14 @@ targets:
       path: Generated/Info.plist
       properties:
         CFBundleDisplayName: ABYSSCORE
+        UIAppFonts:
+          - Manrope-Variable.ttf
+          - Manrope-Light.ttf
+          - Manrope-Regular.ttf
+          - Manrope-Medium.ttf
+          - Manrope-SemiBold.ttf
+          - Manrope-Bold.ttf
+          - Manrope-ExtraBold.ttf
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         ABYSSCORE_API_URL: "$(ABYSSCORE_API_URL)"
