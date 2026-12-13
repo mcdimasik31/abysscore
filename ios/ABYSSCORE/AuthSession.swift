@@ -68,8 +68,8 @@ actor AuthSession {
         generation=UUID();refresh?.cancel();refresh=nil;refreshId=nil;current=nil;loaded=true
         try erase()
     }
-    func access(base:String,force:Bool=false,rejected:String?=nil) async throws -> String {
-        guard let old=restore(base:base) else {throw AuthError.api(401,"invalid_credentials")}
+    func access(base:String,force:Bool=false,rejected:String?=nil,expectedAccount:String?=nil) async throws -> String {
+        guard let old=restore(base:base),expectedAccount==nil || old.account.id==expectedAccount else {throw AuthError.api(401,"invalid_credentials")}
         if force,let rejected,old.accessToken != rejected {return old.accessToken}
         if !force && old.expiresAt-Date().timeIntervalSince1970>60 {return old.accessToken}
         let version=generation

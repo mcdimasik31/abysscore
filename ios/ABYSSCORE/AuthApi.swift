@@ -133,7 +133,7 @@ enum AuthApi {
     }
     static func cancel(_ id:String) async throws { _=try await post("v1/auth/cancel-registration",values:["verificationId":id],expected:204) }
     static func restored() async -> AuthReply? { await AuthSession.shared.restore(base:base) }
-    static func access(force:Bool=false,rejected:String?=nil) async throws -> String { try await AuthSession.shared.access(base:base,force:force,rejected:rejected) }
+    static func access(force:Bool=false,rejected:String?=nil,expectedAccount:String?=nil) async throws -> String { try await AuthSession.shared.access(base:base,force:force,rejected:rejected,expectedAccount:expectedAccount) }
     static func logout(token:String) async throws {
         do {
             let active=try await access()

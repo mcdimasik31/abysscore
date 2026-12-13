@@ -128,7 +128,7 @@ class HomeView(private val activity: Activity, private val session: AuthReply?, 
         if(!preview) { refresh();measurePing() }
     }
     fun handleBack(): Boolean {
-        if(page!=null) { page=null; update(); return true }
+        if(page!=null) { pageView.removeAllViews();page=null; update(); return true }
         return gateVisible
     }
     private fun update() {
@@ -173,7 +173,10 @@ class HomeView(private val activity: Activity, private val session: AuthReply?, 
         if(refreshing || disposed)return
         refreshing=true; lastRefresh=SystemClock.elapsedRealtime(); errorLabel.text="Обновление подписки…"
         network.execute {
-            val result=runCatching { HomeApi.fetch(base,token,installation) }
+            val result=runCatching {
+                val own=HomeApi.fetch(base,token,installation)
+                DeviceAccess.withCurrent(activity,base,session?.accountId.orEmpty(),own)
+            }
             handler.post {
                 if(disposed)return@post
                 refreshing=false
@@ -229,15 +232,21 @@ class HomeView(private val activity: Activity, private val session: AuthReply?, 
         page=value; pageView.removeAllViews()
         val ink=if(dark)Color.WHITE else Color.BLACK; val paper=if(dark)Color.BLACK else Color.WHITE
         pageView.setBackgroundColor(paper); pageView.setPadding(dp(24f),dp(32f),dp(24f),dp(32f))
+        if(value=="devices") {
+            pageView.setPadding(0,0,0,0)
+            pageView.addView(DeviceManagerView(activity,base,session?.accountId.orEmpty(),dark,preview,{showPage("profile")},{refresh()}),LinearLayout.LayoutParams(-1,-1))
+            update();return
+        }
         fun label(value:String,size:Float) { pageView.addView(TextView(activity).apply { text=value; textSize=size; Manrope.apply(this,if(size>=26f)700 else 400); setTextColor(ink); gravity=Gravity.CENTER; setPadding(0,dp(10f),0,dp(10f)) }) }
         fun action(value:String,run:()->Unit) { pageView.addView(Button(activity).apply {
             text=value; isAllCaps=false; Manrope.apply(this,600); gravity=Gravity.CENTER; setTextColor(paper); background=GradientDrawable().apply { setColor(ink); cornerRadius=dp(14f).toFloat() }
             setPadding(dp(24f),0,dp(24f),0); setOnClickListener { run() }
         },LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT,dp(48f)).apply { topMargin=dp(16f); gravity=Gravity.CENTER_HORIZONTAL }) }
         label(when(value){"purchase"->"Покупка подписки";"profile"->"Профиль";else->"Настройки"},26f)
-        if(value=="purchase") label("Этот раздел скоро появится",17f)
+        if(value=="purchase") { label("Покупка подписки пока недоступна",17f);action("Активировать ключ или приглашение"){showPage("devices")} }
         if(value=="profile") {
             label(session?.username ?: "Предпросмотр",20f)
+            action("Устройства и доступ"){showPage("devices")}
             action("Выйти") {
                 if(preview) { signedOut(); return@action }
                 stopVpn()
@@ -247,7 +256,7 @@ class HomeView(private val activity: Activity, private val session: AuthReply?, 
         }
         if(value=="settings")action(if(dark)"Светлая тема" else "Тёмная тема") { changeTheme() }
         if(preview && value=="purchase")action("Все предпросмотры") { signedOut() }
-        action("Назад") { page=null; update() }
+        action("Назад") { pageView.removeAllViews();page=null; update() }
         update()
     }
     private fun note(value:String) { Toast.makeText(activity,value,Toast.LENGTH_LONG).show() }
