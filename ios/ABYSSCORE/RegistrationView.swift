@@ -3,6 +3,10 @@ import SwiftUI
 struct RegistrationView: View {
     @Environment(\.colorScheme) private var colorScheme
     @AppStorage("appearance") private var appearance = "system"
+    @State private var challenge: RegistrationChallenge?
+    @State private var code = ""
+    @State private var verificationNotice = ""
+    @State private var previewVerification = false
     @State private var showVpn = false
     @State private var showHomePreviews = false
     @State private var showPasswordRecovery = false
@@ -25,7 +29,25 @@ struct RegistrationView: View {
         Group {
             if let current = session {
                 HomeView(session: current) { session=nil;password="";notice="";login=true }
-            } else { authenticationBody }
+            } else {
+                ZStack {
+                    authenticationBody.blur(radius:challenge == nil ? 0:14)
+                        .disabled(challenge != nil).accessibilityHidden(challenge != nil)
+                    if let pending=challenge {
+                        EmailVerificationView(dark:dark,code:$code,notice:verificationNotice,busy:busy,deadline:pending.deadline,
+                            confirm:{verify()},cancel:{cancelRegistration()})
+                    }
+                }
+            }
+        }
+        .onAppear {
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("--email-preview") {
+                appearance=ProcessInfo.processInfo.arguments.contains("--dark") ? "dark":"light"
+                previewVerification=true;code="";verificationNotice=""
+                challenge=RegistrationChallenge(verificationId:"",deadline:ProcessInfo.processInfo.systemUptime+900)
+            }
+            #endif
         }
     }
     private var authenticationBody: some View {
@@ -90,6 +112,10 @@ struct RegistrationView: View {
             Button("Проверить VPN") { showVpn = true }
                 .frame(minHeight: 48).padding(.top, 24)
             Button("Предпросмотр главной") { showHomePreviews=true }.frame(minHeight:48)
+            Button("Предпросмотр подтверждения почты") {
+                previewVerification=true;code="";verificationNotice=""
+                challenge=RegistrationChallenge(verificationId:"",deadline:ProcessInfo.processInfo.systemUptime+900)
+            }.frame(minHeight:48)
             #endif
         }
     }
@@ -183,17 +209,50 @@ struct RegistrationView: View {
         action = Task { @MainActor in
             defer { busy = false }
             do {
-                let reply = try await AuthApi.submit(login: wasLogin, values: values)
-                try Task.checkCancellation()
-                password = ""
-                if wasLogin { session = reply }
-                else { login = true; notice = "Аккаунт создан. Теперь войдите." }
+                if wasLogin {
+                    let reply=try await AuthApi.submit(login:true,values:values)
+                    try Task.checkCancellation();password="";session=reply
+                } else {
+                    let pending=try await AuthApi.register(values:values)
+                    try Task.checkCancellation();password="";code="";verificationNotice="";challenge=pending
+                }
             } catch is CancellationError {
             } catch {
                 if !Task.isCancelled {
                     notice = (error as? AuthError)?.localizedDescription ??
                         "Не удалось связаться с сервером. Попробуйте позже."
                 }
+            }
+        }
+    }
+    private func verify() {
+        guard !busy,let pending=challenge else {return}
+        guard !previewVerification else {verificationNotice="Предпросмотр. Письмо не отправляется.";return}
+        guard code.count==6 else {verificationNotice="Введите код из 6 цифр.";return}
+        guard ProcessInfo.processInfo.systemUptime<pending.deadline else {verificationNotice="Код истёк. Повторите регистрацию.";return}
+        focus=nil;busy=true;verificationNotice=""
+        let value=code
+        action=Task { @MainActor in
+            defer {busy=false}
+            do {
+                let reply=try await AuthApi.verify(pending.verificationId,code:value)
+                try Task.checkCancellation();code="";challenge=nil;session=reply
+            } catch {
+                if !Task.isCancelled {verificationNotice=(error as? AuthError)?.localizedDescription ?? "Нет связи с сервером. Попробуйте ещё раз."}
+            }
+        }
+    }
+    private func cancelRegistration() {
+        guard !busy,let pending=challenge else {return}
+        if previewVerification {challenge=nil;previewVerification=false;code="";return}
+        busy=true;verificationNotice=""
+        action=Task { @MainActor in
+            defer {busy=false}
+            do {
+                try await AuthApi.cancel(pending.verificationId)
+                try Task.checkCancellation();challenge=nil;code="";password="";notice="Регистрация отменена."
+            } catch {
+                if !Task.isCancelled {verificationNotice=(error as? AuthError)?.localizedDescription ?? "Нет связи с сервером. Повторите отмену."}
             }
         }
     }

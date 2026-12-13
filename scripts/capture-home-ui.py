@@ -71,4 +71,21 @@ for subscribed in (True,False):
             # Preview must never start a real VPN service, even with fixtures.
             services=adb('shell','dumpsys','activity','services','app.abysscore.vpn').decode('utf8')
             assert 'VpnConnectionService' not in services
-print('Four UI captures, non-dismissible gate, purchase return and read-only previews: OK')
+
+for dark in (False,True):
+    adb('shell','am','force-stop','app.abysscore.vpn')
+    adb('shell','am','start','-n','app.abysscore.vpn/.HomePreviewActivity','--es','scenario','email','--ez','dark',str(dark).lower())
+    xml=wait_for('Подтвердить почту')
+    capture('email-verification'+('-dark' if dark else '-light'))
+    adb('shell','input','keyevent','4')
+    xml=wait_for('Подтвердить почту')
+    tap(xml,'Код подтверждения почты из 6 цифр')
+    adb('shell','input','text','012345')
+    xml=wait_for('Подтвердить почту')
+    tap(xml,'Подтвердить почту')
+    xml=wait_for('Подтвердить почту')
+    adb('shell','input','keyevent','4') # hide numeric keyboard, preserving the dialog
+    xml=wait_for('Отменить регистрацию')
+    tap(xml,'Отменить регистрацию')
+    wait_for('РЕГИСТРАЦИЯ')
+print('Home gate, purchase return, six-digit input, verification cancellation and read-only previews: OK')

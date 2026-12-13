@@ -21,6 +21,19 @@ private final class NoRedirectDelegate: NSObject, URLSessionTaskDelegate {
         completionHandler(nil)
     }
 }
+struct RegistrationChallenge {
+    let verificationId:String
+    let deadline:TimeInterval
+    static func decode(_ data:Data,started:TimeInterval) throws -> RegistrationChallenge {
+        struct Wire:Decodable {let verificationId:String;let expiresAt:String;let serverNow:String}
+        let value=try JSONDecoder().decode(Wire.self,from:data)
+        let formatter=ISO8601DateFormatter();formatter.formatOptions=[.withInternetDateTime,.withFractionalSeconds]
+        guard value.verificationId.range(of:"^[A-Za-z0-9_-]{43}$",options:.regularExpression) != nil,
+              let expiry=formatter.date(from:value.expiresAt),let now=formatter.date(from:value.serverNow)
+        else {throw AuthError.unavailable}
+        return RegistrationChallenge(verificationId:value.verificationId,deadline:started+max(0,min(900,expiry.timeIntervalSince(now))))
+    }
+}
 enum AuthApi {
     private static let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
@@ -37,24 +50,37 @@ enum AuthApi {
         }
         return url.appendingPathComponent(path)
     }
-    static func submit(login: Bool, values: [String: String]) async throws -> AuthReply {
-        var request = URLRequest(url: try endpoint(login ? "v1/auth/login" : "v1/auth/register"))
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: values)
-        let (data, response) = try await session.data(for: request)
-        guard let response = response as? HTTPURLResponse else { throw AuthError.unavailable }
-        guard response.statusCode == (login ? 200 : 201) else {
-            let message = try? JSONDecoder().decode(ServerMessage.self, from: data).message
+    private static func post(_ path:String,values:[String:String],expected:Int) async throws -> Data {
+        var request=URLRequest(url:try endpoint(path))
+        request.httpMethod="POST";request.setValue("application/json",forHTTPHeaderField:"Content-Type")
+        request.httpBody=try JSONSerialization.data(withJSONObject:values)
+        let (data,response)=try await session.data(for:request)
+        guard data.count<=16384,let response=response as? HTTPURLResponse else {throw AuthError.unavailable}
+        guard response.statusCode==expected else {
+            let message=try? JSONDecoder().decode(ServerMessage.self,from:data).message
             throw AuthError.message(message ?? "Не удалось выполнить запрос. Попробуйте позже.")
         }
-        let result = try JSONDecoder().decode(AuthReply.self, from: data)
-        if login {
-            guard let token = result.token,
-                  token.range(of: "^[A-Za-z0-9_-]{43}$", options: .regularExpression) != nil
-            else { throw AuthError.unavailable }
-        }
-        return result
+        return data
+    }
+    private static func authenticated(_ data:Data) throws -> AuthReply {
+        let reply=try JSONDecoder().decode(AuthReply.self,from:data)
+        guard let token=reply.token,token.range(of:"^[A-Za-z0-9_-]{43}$",options:.regularExpression) != nil else {throw AuthError.unavailable}
+        return reply
+    }
+    static func submit(login:Bool,values:[String:String]) async throws -> AuthReply {
+        guard login else {throw AuthError.unavailable}
+        return try authenticated(await post("v1/auth/login",values:values,expected:200))
+    }
+    static func register(values:[String:String]) async throws -> RegistrationChallenge {
+        let started=ProcessInfo.processInfo.systemUptime
+        let data=try await post("v1/auth/register",values:values,expected:202)
+        return try RegistrationChallenge.decode(data,started:started)
+    }
+    static func verify(_ id:String,code:String) async throws -> AuthReply {
+        return try authenticated(await post("v1/auth/verify-email",values:["verificationId":id,"code":code],expected:200))
+    }
+    static func cancel(_ id:String) async throws {
+        _=try await post("v1/auth/cancel-registration",values:["verificationId":id],expected:204)
     }
     static func logout(token: String) async throws {
         var request = URLRequest(url: try endpoint("v1/auth/logout"))

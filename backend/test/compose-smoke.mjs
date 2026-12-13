@@ -1,4 +1,6 @@
 import pg from 'pg';
+import { hashPassword } from './src/security.mjs';
+import { PostgresStore } from './src/store.mjs';
 import { randomBytes, randomUUID } from 'node:crypto';
 const base = 'http://127.0.0.1:8080';
 const password = 'compose-test-password-only';
@@ -11,8 +13,13 @@ const assertStatus = (response, expected) => {
   if (response.status !== expected) throw new Error('HTTP ' + response.status + ', expected ' + expected);
 };
 assertStatus(await send('/health'), 200);
-assertStatus(await send('/v1/auth/register', { email: 'compose@example.com', username: 'ComposeUser', password }), 201);
-assertStatus(await send('/v1/auth/register', { email: 'other@example.com', username: 'composeuser', password }), 409);
+// SMTP is deliberately unconfigured in Compose CI; registration must fail closed.
+assertStatus(await send('/v1/auth/register', {email:'compose@example.com',username:'ComposeUser',password}),503);
+const seedPool=new pg.Pool({options:'-c search_path=abysscore,public'});
+try {
+  await seedPool.query('SELECT 1 FROM pending_registrations LIMIT 0');
+  await new PostgresStore(seedPool).createUser({id:randomUUID(),email:'compose@example.com',username:'ComposeUser',passwordHash:await hashPassword(password)});
+} finally {await seedPool.end();}
 const login = await send('/v1/auth/login', { identifier: 'COMPOSEUSER', password });
 assertStatus(login, 200);
 const { token, user } = await login.json();

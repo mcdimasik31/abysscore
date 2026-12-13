@@ -17,7 +17,7 @@ test('Подписки: настоящий HTTP API и PostgreSQL, права, �
   const pool=new pg.Pool({connectionString:process.env.TEST_DATABASE_URL,
     options:'-c search_path='+schema+',public',max:12});
   t.after(async()=>{ await pool.end(); await bootstrap.query('DROP SCHEMA '+schema+' CASCADE'); await bootstrap.end(); });
-  for (const file of ['001_auth.sql','002_subscriptions.sql']) {
+  for (const file of ['001_auth.sql','002_subscriptions.sql','003_email_verification.sql']) {
     const sql=(await readFile(new URL('../migrations/'+file,import.meta.url),'utf8')).replace('TO abysscore;','TO '+schema+';');
     await pool.query(sql);
   }

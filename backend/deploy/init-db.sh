@@ -8,4 +8,5 @@ CREATE SCHEMA abysscore AUTHORIZATION abysscore_app;
 SET ROLE abysscore_app;
 \i /migrations/001_auth.sql
 \i /migrations/002_subscriptions.sql
+\i /migrations/003_email_verification.sql
 SQL

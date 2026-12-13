@@ -24,5 +24,13 @@ for subscribed in (True,False):
         time.sleep(3)
         name=('home' if subscribed else 'no-subscription')+('-dark' if dark else '-light')+'.png'
         run('xcrun','simctl','io',selected,'screenshot',str(out/name))
+for dark in (False,True):
+    run('xcrun','simctl','terminate',selected,'app.abysscore.vpn',check=False)
+    args=['xcrun','simctl','launch',selected,'app.abysscore.vpn','--email-preview']
+    if dark:args+=['--dark']
+    run(*args)
+    time.sleep(4)
+    name='email-verification'+('-dark' if dark else '-light')+'.png'
+    run('xcrun','simctl','io',selected,'screenshot',str(out/name))
 run('xcrun','simctl','shutdown',selected)
 print('Four real iOS Simulator home screens captured.')

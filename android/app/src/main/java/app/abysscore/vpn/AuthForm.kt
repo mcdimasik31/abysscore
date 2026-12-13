@@ -30,6 +30,7 @@ class AuthForm(
     private val authenticated: (AuthReply) -> Unit = {},
     initialLogin: Boolean = false
 ) : ScrollView(activity) {
+    private var verification: EmailVerificationDialog? = null
     private var login = initialLogin
     private var busy = false
     private var session: AuthReply? = null
@@ -180,6 +181,12 @@ class AuthForm(
             .setPositiveButton("Понятно", null)
             .show()
     }
+    fun previewEmailVerification() {
+        check(BuildConfig.DEBUG)
+        val now=System.currentTimeMillis()
+        verification=EmailVerificationDialog(activity,this,worker,dark,RegistrationChallenge("",now+900000,now),{}, {verification=null},preview=true)
+        verification?.show()
+    }
     private fun addVpnCheck(parent: LinearLayout) {
         if (!BuildConfig.DEBUG) return
         parent.addView(action("Проверить VPN") {
@@ -187,6 +194,8 @@ class AuthForm(
         }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, dp(48f)).apply {
             gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(24f)
         })
+        parent.addView(action("Предпросмотр подтверждения почты") { previewEmailVerification() },
+            LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT,dp(48f)).apply {gravity=Gravity.CENTER_HORIZONTAL;topMargin=dp(12f)})
         parent.addView(action("Предпросмотр главной") {
             activity.startActivity(android.content.Intent(activity,HomePreviewActivity::class.java))
         }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT,dp(48f)).apply {
@@ -250,21 +259,35 @@ class AuthForm(
         val wasLogin = login
         busy = true; notice = ""; render()
         worker.execute {
-            val result = runCatching { AuthApi.request(context.getString(R.string.api_base_url), wasLogin, values) }
+            val result = runCatching {
+                val base=context.getString(R.string.api_base_url)
+                if(wasLogin)Pair<AuthReply?,RegistrationChallenge?>(AuthApi.request(base,true,values),null)
+                else Pair<AuthReply?,RegistrationChallenge?>(null,AuthApi.register(base,values))
+            }
             activity.runOnUiThread {
                 if (!isAttachedToWindow || activity.isDestroyed) return@runOnUiThread
                 busy = false
                 result.onSuccess {
                     passwordValue = ""
-                    if (wasLogin) { session = it; notice = ""; authenticated(it) }
-                    else { login = true; notice = "Аккаунт создан. Теперь войдите." }
+                    if (wasLogin) { session = it.first; notice = ""; authenticated(requireNotNull(it.first)) }
+                    else {
+                        notice = "";render()
+                        verification=EmailVerificationDialog(activity,this,worker,dark,requireNotNull(it.second),
+                            { reply -> verification=null; authenticated(reply) },
+                            { verification=null;notice="Регистрация отменена.";render() })
+                        verification?.show()
+                    }
                 }.onFailure {
                     notice = if (it is IllegalStateException || it is IllegalArgumentException) it.message.orEmpty()
                         else "Не удалось связаться с сервером. Попробуйте позже."
                 }
-                render()
+                if(verification==null && isAttachedToWindow)render()
             }
         }
+    }
+    override fun onDetachedFromWindow() {
+        verification?.dismiss();verification=null
+        super.onDetachedFromWindow()
     }
     private fun logout() {
         if (busy) return

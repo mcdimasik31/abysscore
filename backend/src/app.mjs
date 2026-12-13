@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { beginVerification, verificationInput, codeDigest } from './email-verification.mjs';
 import { ApiError, digest, hashPassword, verifyPassword, newToken, registrationInput } from './security.mjs';
 
 import { subscriptionRoute } from './subscription-routes.mjs';
@@ -26,7 +26,7 @@ async function readJson(req) {
     });
   });
 }
-export async function createApp(store, { trustProxy = false } = {}) {
+export async function createApp(store, { trustProxy = false, mailer = null, codeSecret = '' } = {}) {
   const dummyHash = await hashPassword(newToken());
   let activeHashes = 0;
   async function expensive(work) {
@@ -61,24 +61,45 @@ export async function createApp(store, { trustProxy = false } = {}) {
         await store.deleteSession((await session(req)).tokenHash); send(204); return;
       }
       if (await subscriptionRoute({ req, route, send, session, readJson, store, trustProxy })) return;
-      if (req.method !== 'POST' || !['/v1/auth/register', '/v1/auth/login'].includes(route))
+      if (req.method !== 'POST' || !['/v1/auth/register', '/v1/auth/login', '/v1/auth/verify-email', '/v1/auth/cancel-registration'].includes(route))
         throw new ApiError(404, 'Не найдено.');
       const ip = trustProxy ? String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress).split(',')[0].trim()
         : req.socket.remoteAddress;
       if (!await store.consumeLimit(digest('ip:' + ip), 30, 600))
         throw new ApiError(429, 'Слишком много попыток. Попробуйте позже.');
       const body = await readJson(req);
+      if (route.endsWith('/cancel-registration')) {
+        const {verificationId}=verificationInput(body,false);
+        await store.cancelPending(digest(verificationId));send(204);return;
+      }
+      if (route.endsWith('/verify-email')) {
+        const {verificationId,code}=verificationInput(body);
+        if (!codeSecret || Buffer.byteLength(codeSecret)<32) throw new ApiError(503,'Сервис временно недоступен.');
+        const token=newToken(),expiresAt=new Date(Date.now()+24*60*60*1000);
+        const result=await store.completePending(digest(verificationId),codeDigest(codeSecret,verificationId,code),digest(token),expiresAt);
+        if(result.state==='invalid')throw new ApiError(400,'Неверный код. Проверьте письмо.');
+        if(result.state==='locked')throw new ApiError(410,'Попытки закончились. Отмените и повторите регистрацию.');
+        if(result.state==='expired')throw new ApiError(410,'Код истёк или уже использован. Повторите регистрацию.');
+        if(result.state==='conflict')throw new ApiError(409,'Email или логин уже заняты. Повторите регистрацию.');
+        send(200,{token,expiresAt:expiresAt.toISOString(),user:publicUser(result.user)});return;
+      }
       if (route.endsWith('/register')) {
         const input = registrationInput(body);
-        const passwordHash = await expensive(() => hashPassword(input.password));
-        try {
-          const user = await store.createUser({ id: randomUUID(), email: input.email,
-            username: input.username, passwordHash });
-          send(201, { user: publicUser(user) }); return;
-        } catch (error) {
-          if (error.code === '23505') throw new ApiError(409, 'Email или логин уже заняты.');
-          throw error;
-        }
+        if(!mailer || Buffer.byteLength(codeSecret)<32)
+          throw new ApiError(503,'Отправка писем пока недоступна. Попробуйте позже.');
+        if (!await store.consumeLimit(digest('register-ip:'+ip),6,3600) ||
+            !await store.consumeLimit(digest('register-email:'+input.email),3,3600))
+          throw new ApiError(429,'Слишком много писем. Попробуйте позже.');
+        const existing=await store.findUser(input.email) ?? await store.findUser(input.username.toLowerCase());
+        let passwordHash;
+        if(existing) {
+          const same=existing.email.toLowerCase()===input.email && existing.username.toLowerCase()===input.username.toLowerCase();
+          const valid=await expensive(()=>verifyPassword(input.password,existing.password_hash));
+          if(!same || !valid || !existing.active || existing.email_verified_at)
+            throw new ApiError(409,'Email или логин уже заняты.');
+          passwordHash=existing.password_hash;
+        } else passwordHash=await expensive(()=>hashPassword(input.password));
+        send(202,await beginVerification(store,input,passwordHash,existing?.id,mailer,codeSecret));return;
       }
       const identifier = String(body.identifier ?? '').trim().toLowerCase();
       const password = body.password;
@@ -89,6 +110,7 @@ export async function createApp(store, { trustProxy = false } = {}) {
       const user = await store.findUser(identifier);
       const valid = await expensive(() => verifyPassword(password, user?.password_hash ?? dummyHash));
       if (!user || !valid || !user.active) throw new ApiError(401, 'Неверный логин или пароль.');
+      if(!user.email_verified_at)throw new ApiError(403,'Подтвердите почту: повторите регистрацию с теми же данными.');
       const token = newToken();
       const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
       await store.createSession(digest(token), user.id, expiresAt);

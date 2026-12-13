@@ -10,15 +10,21 @@ import android.widget.*
 
 /** Registered only in the Debug manifest; all fixtures are read-only and cannot start VPN. */
 class HomePreviewActivity:Activity() {
+    private val authWorker=java.util.concurrent.Executors.newSingleThreadExecutor()
     private var home:HomeView?=null
     override fun onCreate(state:Bundle?) {
         super.onCreate(state)
         check(BuildConfig.DEBUG)
-        if(intent.hasExtra("scenario"))show(intent.getStringExtra("scenario")=="active",intent.getBooleanExtra("dark",false))
+        if(intent.getStringExtra("scenario")=="email")showEmail()
+        else if(intent.hasExtra("scenario"))show(intent.getStringExtra("scenario")=="active",intent.getBooleanExtra("dark",false))
         else gallery()
         hideBars()
         if(Build.VERSION.SDK_INT>=33)onBackInvokedDispatcher.registerOnBackInvokedCallback(
             android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { back() }
+    }
+    private fun showEmail() {
+        val form=AuthForm(this,authWorker,intent.getBooleanExtra("dark",false),{})
+        setContentView(form);form.post { form.previewEmailVerification() }
     }
     private fun gallery() {
         home?.dispose();home=null
@@ -44,5 +50,5 @@ class HomePreviewActivity:Activity() {
     override fun onResume() { super.onResume();home?.resume() }
     override fun onPause() { home?.pause();super.onPause() }
     @Deprecated("Legacy navigation") override fun onBackPressed() { back() }
-    override fun onDestroy() { home?.dispose();super.onDestroy() }
+    override fun onDestroy() { home?.dispose();authWorker.shutdownNow();super.onDestroy() }
 }
