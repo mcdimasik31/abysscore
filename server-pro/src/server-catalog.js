@@ -1,3 +1,4 @@
+import {confirmedAwgProfile} from './awg-profile.js';
 import { validNodeIPv4 } from './node-utils.js';
 
 // This estimates free address slots, not bandwidth, CPU load or network latency.
@@ -7,7 +8,7 @@ export function catalogEntry(row) {
   const pending=capacity===null?null:Math.max(0,Number(row.pending)||0);
   const available=capacity===null?null:Math.max(0,capacity-occupied-pending);
   const loadPercent=capacity===null?null:Math.round(100*occupied/capacity);
-  const smartReady=row.protocol==='WireGuard' && row.health==='online' && row.accepting_requests &&
+  const smartReady=(row.protocol==='WireGuard'||confirmedAwgProfile(row)) && row.health==='online' && row.accepting_requests &&
     row.provision_enabled===true && available>0 && validNodeIPv4(row.endpoint_ipv4) &&
     Number.isInteger(row.endpoint_port) && row.endpoint_port>=1 && row.endpoint_port<=65535 &&
     validNodeIPv4(row.dns_ipv4);

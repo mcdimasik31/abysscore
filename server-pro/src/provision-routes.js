@@ -1,9 +1,11 @@
+import {confirmedAwgProfile} from './awg-profile.js';
 import { hashToken } from './security.js';
 import { validInterface,validPool,validPublicKey } from './node-utils.js';
 
 const identity={
   interfaceName:{type:'string',minLength:1,maxLength:15},
-  publicKey:{type:'string',minLength:44,maxLength:44}
+  publicKey:{type:'string',minLength:44,maxLength:44},
+  profileHash:{type:'string',pattern:'^[0-9a-f]{64}$'}
 };
 const schema=(extra={})=>({body:{type:'object',additionalProperties:false,required:['interfaceName','publicKey',...Object.keys(extra)],properties:{...identity,...extra}}});
 const limited={rateLimit:{max:90,timeWindow:'1 minute'}};
@@ -22,7 +24,8 @@ export function registerProvisionRoutes(app,pool){
       await client.query('BEGIN');
       const {rows:[node]}=await client.query('SELECT n.*,s.enabled,s.accepting_requests,s.protocol,s.health,s.health_checked_at>now()-interval \'2 minutes\' AS fresh_heartbeat FROM vpn_nodes n JOIN vpn_servers s ON s.id=n.server_id WHERE n.token_hash=$1 FOR UPDATE OF n,s',[hashToken(token)]);
       if(!node||node.interface_name!==interfaceName||node.server_public_key!==publicKey){await client.query('ROLLBACK');return error(reply,401,'invalid_node');}
-      if(node.protocol!=='WireGuard'||!node.provision_enabled||!/^abyss[a-zA-Z0-9_-]{0,10}$/.test(interfaceName)||!validPool(node.pool_prefix)){
+      const awg=node.protocol==='AmneziaWG'&&confirmedAwgProfile(node)&&request.body.profileHash===node.awg_profile_hash;
+      if((node.protocol!=='WireGuard'&&!awg)||!node.provision_enabled||!/^abyss[a-zA-Z0-9_-]{0,10}$/.test(interfaceName)||!validPool(node.pool_prefix)){
         await client.query('ROLLBACK');return error(reply,409,'provision_disabled');
       }
       const result=await work(client,node);
@@ -49,7 +52,7 @@ export function registerProvisionRoutes(app,pool){
       }
     }
     const {rows}=await client.query('SELECT id,public_key,slot,revoked,request_id FROM vpn_managed_peers WHERE server_id=$1 ORDER BY slot',[node.server_id]);
-    return {mode:'wireguard_provision_v1',leaseSeconds:120,pool:node.pool_prefix,peers:rows.map(x=>({id:x.id,publicKey:x.public_key,address:node.pool_prefix+'.'+x.slot+'/32',desired:x.revoked||!x.request_id?'absent':'present'}))};
+    return {mode:node.protocol==='AmneziaWG'?'amneziawg31_provision_v1':'wireguard_provision_v1',...(node.protocol==='AmneziaWG'?{profileHash:node.awg_profile_hash}:{}),leaseSeconds:120,pool:node.pool_prefix,peers:rows.map(x=>({id:x.id,publicKey:x.public_key,address:node.pool_prefix+'.'+x.slot+'/32',desired:x.revoked||!x.request_id?'absent':'present'}))};
   }));
 
   app.post('/v1/agent/ack',{bodyLimit:32768,schema:schema({results:{type:'array',maxItems:253,items:{type:'object',additionalProperties:false,required:['id','state'],properties:{id:uuid,state:{type:'string',enum:['present','absent']}}}}}),config:limited},

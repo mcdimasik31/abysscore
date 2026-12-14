@@ -32,6 +32,7 @@ try {
   await client.query(await readFile(new URL('../db/025_lifetime_subscriptions.sql', import.meta.url), 'utf8'));
   await client.query(await readFile(new URL('../db/026_access_key_format.sql', import.meta.url), 'utf8'));
   await client.query(await readFile(new URL('../db/027_device_invitations.sql', import.meta.url), 'utf8'));
+  await client.query(await readFile(new URL('../db/028_awg_profiles.sql', import.meta.url), 'utf8'));
   await client.query('COMMIT');
 } catch (error) {
   await client.query('ROLLBACK');

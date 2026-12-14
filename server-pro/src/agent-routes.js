@@ -1,3 +1,4 @@
+import {configuredAwgProfile} from './awg-profile.js';
 import { hashToken } from './security.js';
 import { validInterface,validPool,validPublicKey } from './node-utils.js';
 
@@ -9,14 +10,15 @@ export function registerAgentRoutes(app,pool) {
       interfaceName:{type:'string',minLength:1,maxLength:15},
       healthy:{type:'boolean'},version:{type:'string',minLength:1,maxLength:32},
       peerCount:{type:'integer',minimum:0,maximum:1000000},
-      publicKey:{type:'string',maxLength:44}
+      publicKey:{type:'string',maxLength:44},
+      profileHash:{type:'string',pattern:'^[0-9a-f]{64}$'}
     }
   };
   app.post('/v1/agent/heartbeat',{schema:{body},config:{rateLimit:{max:30,timeWindow:'1 minute'}}},async(request,reply)=>{
     // Node credentials are separate from account access tokens.
     const token=request.headers.authorization?.match(/^Node ([A-Za-z0-9_-]{43})$/)?.[1];
     if(!token)return reply.code(401).send({error:'invalid_node'});
-    const {interfaceName,healthy,version,peerCount,publicKey}=request.body;
+    const {interfaceName,healthy,version,peerCount,publicKey,profileHash}=request.body;
     if(!validInterface(interfaceName))return reply.code(400).send({error:'invalid_request'});
     const client=await pool.connect();
     try{
@@ -25,10 +27,11 @@ export function registerAgentRoutes(app,pool) {
         'SELECT n.*,s.enabled,s.accepting_requests,s.protocol,s.health FROM vpn_nodes n JOIN vpn_servers s ON s.id=n.server_id WHERE n.token_hash=$1 FOR UPDATE OF n,s',
         [hashToken(token)]);
       if(!node){await client.query('ROLLBACK');return reply.code(401).send({error:'invalid_node'});}
-      const good=healthy&&validPublicKey(publicKey)&&publicKey===node.server_public_key&&interfaceName===node.interface_name;
+      const profileGood=node.protocol!=='AmneziaWG'||!node.provision_enabled||(configuredAwgProfile(node)&&profileHash===node.awg_profile_hash);
+      const good=profileGood&&healthy&&validPublicKey(publicKey)&&publicKey===node.server_public_key&&interfaceName===node.interface_name;
       const health=node.health==='maintenance'?'maintenance':good?'online':'offline';
-      await client.query('UPDATE vpn_nodes SET last_seen_at=now(),local_peer_count=$1,agent_version=$2 WHERE server_id=$3',
-        [good?peerCount:null,version,node.server_id]);
+      await client.query('UPDATE vpn_nodes SET last_seen_at=now(),local_peer_count=$1,agent_version=$2,awg_confirmed_profile_hash=$4 WHERE server_id=$3',
+        [good?peerCount:null,version,node.server_id,good&&configuredAwgProfile(node)?profileHash:null]);
       await client.query('UPDATE vpn_servers SET health=$1,health_checked_at=now() WHERE id=$2',[health,node.server_id]);
       let reserved=0;
       // This stage only reserves addresses in the database. No live peer changes.

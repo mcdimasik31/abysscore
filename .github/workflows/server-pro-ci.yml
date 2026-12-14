@@ -41,7 +41,7 @@ jobs:
           node-version: '24'
       - name: Установить зависимости из lockfile
         run: npm ci --no-audit --no-fund
-      - name: Проверить 27 миграций и повторное применение
+      - name: Проверить 28 миграций и повторное применение
         run: |
           npm run migrate
           npm run migrate
