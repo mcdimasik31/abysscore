@@ -2,9 +2,9 @@ name: Проверка безопасной диагностики AmneziaWG
 on:
   push:
     branches: [main]
-    paths: ['scripts/*inspect-amneziawg.py', 'scripts/*awg*runtime*.py', '.github/workflows/awg-inventory.yml']
+    paths: ['scripts/*inspect-amneziawg.py', 'scripts/*awg*runtime*.py', 'scripts/*managed-awg*.py', '.github/workflows/awg-inventory.yml']
   pull_request:
-    paths: ['scripts/*inspect-amneziawg.py', 'scripts/*awg*runtime*.py', '.github/workflows/awg-inventory.yml']
+    paths: ['scripts/*inspect-amneziawg.py', 'scripts/*awg*runtime*.py', 'scripts/*managed-awg*.py', '.github/workflows/awg-inventory.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,3 +21,7 @@ jobs:
       - run: python scripts/test-inspect-amneziawg.py
       - run: python -m py_compile scripts/test-awg-isolated-runtime.py
       - run: python scripts/check-awg-runtime-guards.py
+      - run: python -m py_compile scripts/install-managed-awg.py
+      - run: python scripts/check-managed-awg-install.py
+      - name: Проверить синтаксис загрузки отдельного AWG
+        run: python -c "import runpy; print(runpy.run_path('scripts/install-managed-awg.py')['BOOT_SCRIPT'])" | bash -n
