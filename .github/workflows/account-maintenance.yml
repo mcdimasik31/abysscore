@@ -2,9 +2,9 @@ name: Проверка обслуживания аккаунтов SERVER PRO
 on:
   push:
     branches: [main]
-    paths: ['scripts/*maintain-server-pro-accounts*', '.github/workflows/account-maintenance.yml']
+    paths: ['scripts/*maintain-server-pro-accounts*', 'scripts/*server-pro-admin-policy*', '.github/workflows/account-maintenance.yml']
   pull_request:
-    paths: ['scripts/*maintain-server-pro-accounts*', '.github/workflows/account-maintenance.yml']
+    paths: ['scripts/*maintain-server-pro-accounts*', 'scripts/*server-pro-admin-policy*', '.github/workflows/account-maintenance.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -50,3 +50,16 @@ jobs:
           PY
       - name: Проверить удаление, выдачу семи дней, отзыв peers, откат и повторный запуск
         run: node --test scripts/test-maintain-server-pro-accounts.mjs
+      - name: Проверить изменение только политики, идемпотентность и откат настроек
+        run: python scripts/test-configure-server-pro-admin-policy.py
+      - name: Проверить выдачу подписки по паролю и добровольность настройки MFA
+        env:
+          DATABASE_URL: ${{ env.MAINTENANCE_CI_DATABASE_URL }}
+        run: node --test server-pro/test/password-only.test.js server-pro/test/optional-mfa-setup.test.js
+      - name: Проверить сохранение уже подключённого фактора при входе и чувствительных действиях
+        env:
+          DATABASE_URL: ${{ env.MAINTENANCE_CI_DATABASE_URL }}
+          MFA_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+          ABYSSCORE_PASSWORD_ONLY: 'true'
+          ABYSSCORE_OPTIONAL_MFA_SETUP: 'true'
+        run: node --test server-pro/test/mfa.test.js
