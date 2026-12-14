@@ -2,9 +2,9 @@ name: Проверка безопасной диагностики AmneziaWG
 on:
   push:
     branches: [main]
-    paths: ['scripts/*inspect-amneziawg.py', '.github/workflows/awg-inventory.yml']
+    paths: ['scripts/*inspect-amneziawg.py', 'scripts/*awg*runtime*.py', '.github/workflows/awg-inventory.yml']
   pull_request:
-    paths: ['scripts/*inspect-amneziawg.py', '.github/workflows/awg-inventory.yml']
+    paths: ['scripts/*inspect-amneziawg.py', 'scripts/*awg*runtime*.py', '.github/workflows/awg-inventory.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,3 +19,5 @@ jobs:
         with:
           python-version: '3.12'
       - run: python scripts/test-inspect-amneziawg.py
+      - run: python -m py_compile scripts/test-awg-isolated-runtime.py
+      - run: python scripts/check-awg-runtime-guards.py
