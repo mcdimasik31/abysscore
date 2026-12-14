@@ -25,6 +25,8 @@ jobs:
         run: python scripts/test-server-pro-027.py
       - name: Проверить изоляцию и защиту очистки
         run: python scripts/test-rehearse-server-pro-027.py
+      - name: Проверить переходы рабочего обновления и остановку при неопределённом COMMIT
+        run: python scripts/test-deploy-server-pro-027.py
       - name: Собрать образ для репетиции с синтетическими данными
         run: |
           docker pull postgres:17-alpine

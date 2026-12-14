@@ -53,6 +53,17 @@ await db.query('COMMIT');console.log('true')}finally{db.release();await pool.end
         assert o.state["backupRestored"] and o.state["originalDataPreserved"]
         assert o.state["migrationPasses"]==2
         print("ISOLATED_RESTORE_AND_MIGRATIONS_OK")
+        # Apply the production migration method to this synthetic source, never to a live VPS.
+        spec2=importlib.util.spec_from_file_location("deploy",Path(__file__).with_name("deploy-server-pro-027.py"))
+        deploy=importlib.util.module_from_spec(spec2);spec2.loader.exec_module(deploy)
+        prod=deploy.deployment(m).__new__(deploy.deployment(m))
+        prod.__dict__.update(o.__dict__)
+        m.private_write(root/"live-migration.env",("DATABASE_URL=postgresql://abysscore_rehearsal:"+password+"@127.0.0.1:5432/abysscore_rehearsal\n").encode())
+        prod.live_before=prod.live_inventory()
+        prod.migrate_live()
+        assert prod.state["liveDatabaseMigrated"] is True
+        assert m.catalog_ok(prod.live_inventory())
+        print("PRODUCTION_MIGRATOR_ON_SYNTHETIC_SOURCE_OK")
     except Exception:
         # Synthetic CI data only; never used by the VPS entrypoint.
         print((root/"operation.log").read_text(errors="replace")[-16000:])
