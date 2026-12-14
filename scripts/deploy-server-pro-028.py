@@ -55,8 +55,10 @@ def execute(ops):
     except Exception as error:
         failed_phase=ops.state.get("phase")
         reason=str(error) if isinstance(error,RuntimeError) else type(error).__name__
+        cleanup_failed=False
+        try:ops.cleanup()
+        except Exception:cleanup_failed=True
         try:
-            ops.cleanup()
             if attempted:
                 ops.hold_api()
                 outcome="needs_review_api_stopped"
@@ -66,6 +68,9 @@ def execute(ops):
                 outcome="aborted_original_api_restored" if stopped else "failed_before_changes"
         except Exception:
             outcome="needs_operator_review"
+        if cleanup_failed:
+            ops.state["cleanupRequiresReview"]=True
+            if not attempted:outcome="needs_operator_review"
         ops.state.update(failedPhase=failed_phase,reason=reason,migrationMayHaveCommitted=attempted)
         ops.finish(outcome)
         return 1

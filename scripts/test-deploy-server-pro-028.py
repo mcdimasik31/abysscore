@@ -67,6 +67,20 @@ class DeploymentTests(unittest.TestCase):
                 self.assertNotIn("restore_sources",ops.events)
                 self.assertEqual(ops.status,"needs_review_api_stopped")
 
+    def test_cleanup_failure_cannot_skip_stopping_api_after_possible_commit(self):
+        ops=Operations("verify");ops.cleanup=Mock(side_effect=RuntimeError("cleanup_failed"))
+        self.assertEqual(m.execute(ops),1)
+        self.assertIn("hold_api",ops.events);self.assertNotIn("resume_original_api",ops.events)
+        self.assertEqual(ops.status,"needs_review_api_stopped")
+        self.assertTrue(ops.state["cleanupRequiresReview"])
+
+    def test_cleanup_failure_still_restores_original_api_before_migration(self):
+        ops=Operations("backup");ops.cleanup=Mock(side_effect=RuntimeError("cleanup_failed"))
+        self.assertEqual(m.execute(ops),1)
+        self.assertIn("resume_original_api",ops.events);self.assertNotIn("migrate_live",ops.events)
+        self.assertEqual(ops.status,"needs_operator_review")
+        self.assertTrue(ops.state["cleanupRequiresReview"])
+
     def test_schema_or_source_verification_cannot_start_migration(self):
         ops=Operations("rehearse_fresh_backup");m.execute(ops)
         self.assertNotIn("migrate_live",ops.events)
