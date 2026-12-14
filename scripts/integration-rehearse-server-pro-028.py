@@ -55,6 +55,17 @@ await db.query('COMMIT');console.log('true')}finally{db.release();await pool.end
         print("ISOLATED_RESTORE_AND_MIGRATIONS_OK")
         assert o.state["awgProfileSchemaVerified"] is True
         print("AWG_PROFILE_SCHEMA_VERIFIED")
+        # Run the production SQL migration method against this synthetic source only.
+        spec2=importlib.util.spec_from_file_location("deploy",Path(__file__).with_name("deploy-server-pro-028.py"))
+        deploy=importlib.util.module_from_spec(spec2);spec2.loader.exec_module(deploy)
+        prod=deploy.deployment(m).__new__(deploy.deployment(m))
+        prod.__dict__.update(o.__dict__)
+        m.private_write(root/"live-migration.env",("DATABASE_URL=postgresql://abysscore_rehearsal:"+password+"@127.0.0.1:5432/abysscore_rehearsal\n").encode())
+        prod.live_before=prod.live_inventory()
+        prod.migrate_live()
+        assert prod.state["liveDatabaseMigrated"] is True
+        assert m.catalog_ok(prod.live_inventory())
+        print("PRODUCTION_AWG_MIGRATOR_ON_SYNTHETIC_SOURCE_OK")
     except Exception:
         # Synthetic CI data only; never used by the VPS entrypoint.
         print((root/"operation.log").read_text(errors="replace")[-16000:])

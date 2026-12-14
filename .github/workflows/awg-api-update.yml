@@ -26,6 +26,7 @@ jobs:
         run: |
           python scripts/test-server-pro-028.py
           python scripts/test-rehearse-server-pro-028.py
+          python scripts/test-deploy-server-pro-028.py
       - name: Подготовить изолированные образы для синтетической базы
         run: |
           docker pull postgres:17-alpine
