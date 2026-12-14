@@ -25,3 +25,8 @@ jobs:
       - run: python scripts/check-managed-awg-install.py
       - name: Проверить синтаксис загрузки отдельного AWG
         run: python -c "import runpy; print(runpy.run_path('scripts/install-managed-awg.py')['BOOT_SCRIPT'])" | bash -n
+      - name: Проверить установщик и процессы контроля срока разрешения AWG
+        run: |
+          python -m py_compile scripts/install-managed-awg-lease.py
+          python scripts/test-managed-awg-lease.py
+          python -c "import runpy; print(runpy.run_path('scripts/install-managed-awg-lease.py')['BOOT_SCRIPT'])" | sh -n
