@@ -23,3 +23,11 @@ jobs:
           node-version: '24'
       - name: Проверить хеши, конфигурацию, исходную схему и закрытие доступа при расхождениях
         run: python scripts/test-server-pro-027.py
+      - name: Проверить изоляцию и защиту очистки
+        run: python scripts/test-rehearse-server-pro-027.py
+      - name: Собрать образ для репетиции с синтетическими данными
+        run: |
+          docker pull postgres:17-alpine
+          docker build -t abysscore-drill-ci server-pro
+      - name: Восстановить тестовый дамп и дважды применить миграции
+        run: python scripts/integration-rehearse-server-pro-027.py
