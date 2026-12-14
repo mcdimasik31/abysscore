@@ -63,7 +63,7 @@ class VpnProfileTest {
         val decoded = VpnProfileImport.decode(byteArrayOf(0xef.toByte(), 0xbb.toByte(), 0xbf.toByte()) +
             raw.replace("\n", "\r\n").toByteArray(Charsets.UTF_8))
         assertEquals(VpnProfileStore.parse(raw).toAwgUserspaceString(), VpnProfileStore.parse(decoded).toAwgUserspaceString())
-        assertEquals(VpnProfileStore.parse(raw), VpnProfileStore.parse("\uFEFF" + raw))
+        assertEquals(VpnProfileStore.parse(raw).toAwgQuickString(), VpnProfileStore.parse("\uFEFF" + raw).toAwgQuickString())
     }
     @Test fun utf16BothByteOrdersPreserveKeysAndAwg31Parameters() {
         val raw = profile()
@@ -117,6 +117,6 @@ class VpnProfileTest {
     @Test fun unexpectedErrorsAreRedactedAndStreamParsingMatchesText() {
         assertFalse(VpnProfileImport.message(IllegalStateException("PRIVATE_FIXTURE_SECRET")).contains("PRIVATE_FIXTURE_SECRET"))
         val raw = profile()
-        assertEquals(VpnProfileStore.parse(raw), VpnProfileStore.parse(VpnProfileImport.read(ByteArrayInputStream(raw.toByteArray()))))
+        assertEquals(VpnProfileStore.parse(raw).toAwgQuickString(), VpnProfileStore.parse(VpnProfileImport.read(ByteArrayInputStream(raw.toByteArray()))).toAwgQuickString())
     }
 }

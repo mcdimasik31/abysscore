@@ -73,14 +73,14 @@ class VpnProfileStorageTest {
             fail("Invalid profile was accepted")
         } catch (_: VpnProfileException) { }
         assertArrayEquals(before, File(context.noBackupFilesDir, "vpn-profile.bin").readBytes())
-        assertEquals(VpnProfileStore.parse(raw), VpnProfileStore.load(context))
+        assertEquals(VpnProfileStore.parse(raw).toAwgQuickString(), VpnProfileStore.load(context).toAwgQuickString())
     }
     @Test fun utf8BomAndUtf16ImportsCanBeSavedAndLoaded() {
         val raw = profile()
         for (bytes in listOf(byteArrayOf(0xef.toByte(), 0xbb.toByte(), 0xbf.toByte()) + raw.toByteArray(),
             byteArrayOf(0xff.toByte(), 0xfe.toByte()) + raw.toByteArray(Charsets.UTF_16LE))) {
             VpnProfileStore.save(context, VpnProfileImport.decode(bytes))
-            assertEquals(VpnProfileStore.parse(raw), VpnProfileStore.load(context))
+            assertEquals(VpnProfileStore.parse(raw).toAwgQuickString(), VpnProfileStore.load(context).toAwgQuickString())
         }
     }
 }
