@@ -13,7 +13,7 @@ import subprocess
 import sys
 from urllib.parse import unquote, urlsplit
 
-HELPER_SHA256 = "16f93164961e111624237a03171a09f613831c3dddee4f87ba0362d031980bdc"
+HELPER_SHA256 = "b31e0b86336399c64706e969167576f7f75cbcafaf0f82470570326a6f890219"
 REVIEWED = {
     "src/db.js": "f48e13d4d1937851845f988a711cca615e14ec8e2a04b9d81fd908159db3e108",
     "src/subscriptions.js": "d92e34cc8d6c20a316d58fb5924f79c33992e8870ed4206f9711746e6e7dc4bd",
