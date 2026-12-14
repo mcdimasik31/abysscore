@@ -54,6 +54,15 @@ class InstallTests(unittest.TestCase):
         ops=Operations();ops.preflight=Mock(side_effect=RuntimeError("token=secret-canary"))
         self.assertNotIn("secret",json.dumps(m.execute(ops)))
 
+    def test_post_enable_health_must_be_newer_than_activation_commit(self):
+        ops=m.Install.__new__(m.Install);ops.phase=Mock();ops.state={};events=[]
+        ops.operator_job=Mock(side_effect=lambda mode:events.append(mode))
+        ops.h=Mock();ops.h.status.side_effect=lambda value:events.append("state_saved")
+        ops.worker=Mock();ops.worker.clock.side_effect=lambda:events.append("activation_clock") or 500
+        ops.after=100;ops.enable()
+        self.assertEqual(ops.after,500)
+        self.assertEqual(events,["enable","state_saved","activation_clock"])
+
     def test_unit_is_root_only_code_with_private_runtime_and_no_token(self):
         with tempfile.TemporaryDirectory() as folder:
             unit=m.unit_text(Path(folder))

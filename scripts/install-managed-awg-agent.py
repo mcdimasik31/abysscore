@@ -231,6 +231,7 @@ class Install:
         self.operator_job("enable")
         self.state.update(agentInstalled=True,agentVersion=1,customerProvisioningEnabled=True)
         self.h.status(self.state)
+        self.after=self.worker.clock()
 
     def verify(self):
         self.phase("verify_enabled_agent")
