@@ -69,7 +69,9 @@ class PreflightTests(unittest.TestCase):
                 if args[-1]=="public-key":return pub
                 if args[-1]=="peers":return ""
                 return ""
-            with patch.object(module,"command",side_effect=command) as call:
+            # CI fixtures belong to the unprivileged runner; production still requires UID 0.
+            private=lambda p:p.is_file() and not p.is_symlink() and (p.stat().st_mode&0o077)==0
+            with patch.object(module,"private_file",side_effect=private),patch.object(module,"command",side_effect=command) as call:
                 result=module.managed_awg_report(root,state_path)
                 self.assertTrue(result["identityMatches"] and result["privateFilesUnchanged"] and result["empty"])
                 self.assertNotIn(pub,json.dumps(result))
