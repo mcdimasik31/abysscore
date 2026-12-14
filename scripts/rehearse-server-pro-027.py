@@ -94,9 +94,9 @@ class Rehearsal:
         private_write(STATUS,json.dumps(self.state,indent=2).encode())
         print("REHEARSAL_027: "+name,flush=True)
 
-    def call(self,args,*,input=None,stdin=None,stdout=None,timeout=60):
+    def call(self,args,*,input=None,stdin=None,stdout=None,timeout=60,env=None):
         with open(self.folder/"operation.log","ab") if self.folder else open(os.devnull,"ab") as log:
-            result=subprocess.run(args,input=input,stdin=stdin,stdout=stdout or subprocess.PIPE,stderr=log,timeout=timeout)
+            result=subprocess.run(args,input=input,stdin=stdin,stdout=stdout or subprocess.PIPE,stderr=log,timeout=timeout,env=env)
             if result.returncode:raise RuntimeError("operation_failed")
             return result.stdout
 
@@ -149,8 +149,13 @@ class Rehearsal:
         extract_candidate(data,folder,self.manifest["target"],self.check.git_blob)
         self.image="abysscore-server-pro-027:"+self.identity
         self.phase("build_candidate")
+        build_file=self.folder/"build.compose.json"
+        private_write(build_file,json.dumps({"services":{"candidate":{"image":self.image,
+            "build":{"context":str(folder),"labels":{LABEL:self.identity}}}}}).encode())
+        build_env={**os.environ,"DOCKER_BUILDKIT":"1","COMPOSE_BAKE":"false"}
         with open(self.folder/"operation.log","ab") as output:
-            self.call(["docker","build","--label",LABEL+"="+self.identity,"-t",self.image,str(folder)],stdout=output,timeout=900)
+            self.call(["docker","compose","--project-name",self.name,"-f",str(build_file),"build","candidate"],
+                stdout=output,timeout=900,env=build_env)
         self.state["candidateImageId"]=self.inspect(self.image,"image")["Id"]
 
     def clone(self):
@@ -236,7 +241,9 @@ class Rehearsal:
         failure=None
         try:
             self.preflight();self.backup();self.candidate();self.clone();self.migrations()
-        except Exception as error:failure=type(error).__name__+":"+str(error) if isinstance(error,RuntimeError) else type(error).__name__
+        except Exception as error:
+            self.state["failedPhase"]=self.state.get("phase")
+            failure=type(error).__name__+":"+str(error) if isinstance(error,RuntimeError) else type(error).__name__
         try:self.cleanup()
         except Exception:failure="cleanup_requires_review"
         self.state.update(status="passed" if failure is None else "failed",liveDatabaseMigrated=False)
@@ -245,9 +252,34 @@ class Rehearsal:
         return 0 if failure is None else 1
 
 
+def prepare_retry(state,check,manifest,root=ROOT):
+    if (state.get("status")!="failed" or state.get("liveDatabaseMigrated") is not False or
+        state.get("targetRevision")!=TARGET or state.get("candidateImageId") or
+        state.get("reason")!="RuntimeError:operation_failed" or
+        state.get("failedPhase") not in (None,"build_candidate")):
+        raise RuntimeError("retry_requires_review")
+    folder=Path(state.get("backupPath",""))
+    if root.is_symlink() or folder.is_symlink() or folder.resolve().parent!=root.resolve():
+        raise RuntimeError("unsafe_retry_path")
+    dump=folder/"database-before.dump"
+    if dump.is_symlink():raise RuntimeError("unsafe_retry_dump")
+    with open(dump,"rb") as stream:
+        digest=hashlib.file_digest(stream,"sha256").hexdigest()
+    if digest!=state.get("dumpSha256"):raise RuntimeError("retry_dump_changed")
+    identity=folder.name.rsplit("-",1)[-1]
+    if len(identity)!=16 or any(c not in "0123456789abcdef" for c in identity):raise RuntimeError("invalid_retry_identity")
+    for args in (["docker","ps","-aq","--filter","label="+LABEL+"="+identity],
+                 ["docker","volume","ls","-q","--filter","label="+LABEL+"="+identity]):
+        if check.command(args).strip():raise RuntimeError("retry_resources_require_review")
+    if not check.inspect_server(manifest).get("readyForRehearsal"):raise RuntimeError("retry_preflight_not_ready")
+    archive=folder/("status-before-retry-"+secrets.token_hex(8)+".json")
+    private_write(archive,json.dumps(state,indent=2).encode())
+    return archive
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    modes=parser.add_mutually_exclusive_group(required=True);modes.add_argument("--run",action="store_true");modes.add_argument("--status",action="store_true")
+    modes=parser.add_mutually_exclusive_group(required=True);modes.add_argument("--run",action="store_true");modes.add_argument("--status",action="store_true");modes.add_argument("--retry-build",action="store_true")
     args=parser.parse_args()
     if os.name!="posix" or os.geteuid()!=0:print("Run on the VPS through SSH as root.");return 2
     os.umask(0o077)
@@ -257,7 +289,12 @@ def main():
     lock=os.open("/run/abysscore-email-install.lock",os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
     try:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        if STATUS.exists() or STATUS.is_symlink():print("Existing rehearsal status found; inspect --status before retry.");return 2
+        if args.retry_build:
+            if STATUS.is_symlink() or not STATUS.is_file():raise RuntimeError("retry_status_missing")
+            check=load_preflight()
+            prepare_retry(json.loads(STATUS.read_text()),check,json.loads(check.MANIFEST.read_text()))
+        elif STATUS.exists() or STATUS.is_symlink():
+            print("Existing rehearsal status found; inspect --status before retry.");return 2
         def stop(*_):raise RuntimeError("interrupted")
         signal.signal(signal.SIGTERM,stop)
         return Rehearsal().execute()

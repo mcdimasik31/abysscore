@@ -21,7 +21,8 @@ with tempfile.TemporaryDirectory() as directory:
     o.created_container=False;o.created_volume=False
     o.live_api="ci-api-not-modified"
     o.check=SimpleNamespace(LIVE=root/"source");o.check.LIVE.mkdir()
-    m.private_write(o.check.LIVE/".env",b"CI_FIXTURE_ONLY=true\n");o.manifest={"baseline":{}}
+    m.private_write(o.check.LIVE/".env",b"CI_FIXTURE_ONLY=true\n");o.manifest=json.loads(Path(__file__).with_name("server-pro-027-manifest.json").read_text());o.manifest["baseline"]={}
+    o.check.git_blob=m.load_preflight().git_blob
     password=secrets.token_hex(32)
     m.private_write(root/"source.env",("POSTGRES_USER=abysscore_rehearsal\nPOSTGRES_DB=abysscore_rehearsal\nPOSTGRES_PASSWORD="+password+"\n").encode())
     m.private_write(root/"migration.env",("DATABASE_URL=postgresql://abysscore_rehearsal:"+password+"@127.0.0.1:5432/abysscore_rehearsal\n").encode())
@@ -45,6 +46,8 @@ await db.query('COMMIT');console.log('true')}finally{db.release();await pool.end
         o.node(prepare)
         o.pg_image=original_inspect(source)["Image"]
         o.backup()
+        os.environ["DOCKER_BUILDKIT"]="0"
+        o.candidate()  # Exercise the actual Compose/BuildKit path, not just a prebuilt image.
         o.name="abysscore-drill027-"+o.identity;o.volume=o.name+"-db"
         o.clone();o.migrations()
         assert o.state["backupRestored"] and o.state["originalDataPreserved"]
