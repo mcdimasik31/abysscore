@@ -1,0 +1,52 @@
+name: Проверка обслуживания аккаунтов SERVER PRO
+on:
+  push:
+    branches: [main]
+    paths: ['scripts/*maintain-server-pro-accounts*', '.github/workflows/account-maintenance.yml']
+  pull_request:
+    paths: ['scripts/*maintain-server-pro-accounts*', '.github/workflows/account-maintenance.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  maintenance:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: maintenance_ci
+          POSTGRES_PASSWORD: fixture_only_password
+          POSTGRES_DB: maintenance_ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U maintenance_ci -d maintenance_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 15
+    env:
+      MAINTENANCE_CI_DATABASE_URL: postgresql://maintenance_ci:fixture_only_password@127.0.0.1:5432/maintenance_ci
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --prefix server-pro
+      - name: Проверить синтаксис и закрепление проверенного помощника
+        run: |
+          python -m py_compile scripts/maintain-server-pro-accounts.py
+          node --check scripts/maintain-server-pro-accounts.mjs
+          python - <<'PY'
+          import hashlib,importlib.util,pathlib
+          p=pathlib.Path('scripts/maintain-server-pro-accounts.py')
+          spec=importlib.util.spec_from_file_location('maintenance',p)
+          m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+          assert hashlib.sha256(p.with_suffix('.mjs').read_bytes().replace(b'\r\n',b'\n')).hexdigest()==m.HELPER_SHA256
+          for name,expected in m.REVIEWED.items():
+              assert hashlib.sha256((pathlib.Path('server-pro')/name).read_bytes().replace(b'\r\n',b'\n')).hexdigest()==expected,name
+          PY
+      - name: Проверить удаление, выдачу семи дней, отзыв peers, откат и повторный запуск
+        run: node --test scripts/test-maintain-server-pro-accounts.mjs
