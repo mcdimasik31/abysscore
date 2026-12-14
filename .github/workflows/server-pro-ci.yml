@@ -2,9 +2,9 @@ name: Проверка SERVER PRO
 on:
   push:
     branches: [main, 'sync/server-pro-20261213']
-    paths: ['server-pro/**', '.github/workflows/server-pro-ci.yml']
+    paths: ['server-pro/**', 'scripts/register-managed-awg.mjs', '.github/workflows/server-pro-ci.yml']
   pull_request:
-    paths: ['server-pro/**', '.github/workflows/server-pro-ci.yml']
+    paths: ['server-pro/**', 'scripts/register-managed-awg.mjs', '.github/workflows/server-pro-ci.yml']
   workflow_dispatch:
 permissions:
   contents: read

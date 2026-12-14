@@ -2,9 +2,9 @@ name: Проверка безопасной диагностики AmneziaWG
 on:
   push:
     branches: [main]
-    paths: ['scripts/*inspect-amneziawg.py', 'scripts/*awg*runtime*.py', 'scripts/*managed-awg*.py', '.github/workflows/awg-inventory.yml']
+    paths: ['scripts/*inspect-amneziawg.py', 'scripts/*awg*runtime*.py', 'scripts/*managed-awg*.py', 'scripts/*managed-awg*.mjs', '.github/workflows/awg-inventory.yml']
   pull_request:
-    paths: ['scripts/*inspect-amneziawg.py', 'scripts/*awg*runtime*.py', 'scripts/*managed-awg*.py', '.github/workflows/awg-inventory.yml']
+    paths: ['scripts/*inspect-amneziawg.py', 'scripts/*awg*runtime*.py', 'scripts/*managed-awg*.py', 'scripts/*managed-awg*.mjs', '.github/workflows/awg-inventory.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -30,3 +30,7 @@ jobs:
           python -m py_compile scripts/install-managed-awg-lease.py
           python scripts/test-managed-awg-lease.py
           python -c "import runpy; print(runpy.run_path('scripts/install-managed-awg-lease.py')['BOOT_SCRIPT'])" | sh -n
+      - name: Проверить приватную регистрацию AWG без включения выдачи
+        run: |
+          python -m py_compile scripts/register-managed-awg.py
+          python scripts/test-register-managed-awg.py
