@@ -38,3 +38,8 @@ jobs:
         run: |
           python -m py_compile scripts/check-managed-awg-agent.py
           python scripts/test-managed-awg-agent-check.py
+      - name: Проверить циклы постоянного агента и установку службы
+        run: |
+          python -m py_compile scripts/managed-awg-agent.py scripts/install-managed-awg-agent.py
+          python scripts/test-managed-awg-agent.py
+          python scripts/test-install-managed-awg-agent.py
