@@ -3,7 +3,7 @@ name: Сборка Android и iOS
 on:
   push:
     branches: [main]
-    paths: ["android/**", "ios/**", "fonts/**", "third_party/**", ".gitmodules", "scripts/*bridge*", "scripts/prepare-*", "scripts/capture-*.py", "scripts/test-mobile-auth.swift", ".github/workflows/build.yml"]
+    paths: ["android/**", "ios/**", "fonts/**", "third_party/**", ".gitmodules", "scripts/*bridge*", "scripts/prepare-*", "scripts/capture-*.py", "scripts/test-mobile-auth.swift", "scripts/test-vpn-profile-storage.py", ".github/workflows/build.yml"]
   pull_request:
     paths: ["android/**", "ios/**", "fonts/**", "third_party/**", ".gitmodules", "scripts/*bridge*", "scripts/prepare-*", "scripts/capture-*.py", ".github/workflows/build.yml"]
   workflow_dispatch:
@@ -51,6 +51,9 @@ jobs:
       - name: Собрать технический каркас и проверить Lint
         working-directory: android
         run: gradle --no-daemon -PABYSSCORE_API_URL="$ABYSSCORE_API_URL" :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+      - name: Собрать проверки импорта для Android
+        working-directory: android
+        run: gradle --no-daemon -PABYSSCORE_API_URL="$ABYSSCORE_API_URL" :app:assembleDebugAndroidTest
       - name: Проверить состав APK
         run: |
           python3 - <<'PYAPK'
@@ -67,6 +70,13 @@ jobs:
         with:
           name: ABYSSCORE-android-debug
           path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ABYSSCORE-android-import-tests
+          path: android/app/build/outputs/apk/androidTest/debug/*.apk
           if-no-files-found: error
           retention-days: 7
 
@@ -151,6 +161,10 @@ jobs:
         with:
           name: ABYSSCORE-android-debug
           path: apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: ABYSSCORE-android-import-tests
+          path: apk-tests
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -168,11 +182,20 @@ jobs:
           profile: pixel_2
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: python3 scripts/capture-home-ui.py
+          script: |
+            python3 scripts/test-vpn-profile-storage.py
+            python3 scripts/capture-home-ui.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ABYSSCORE-home-screens
           path: ui-previews/*.png
+          if-no-files-found: warn
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ABYSSCORE-vpn-import-report
+          path: ui-previews/vpn-import-tests.txt
           if-no-files-found: warn
           retention-days: 7

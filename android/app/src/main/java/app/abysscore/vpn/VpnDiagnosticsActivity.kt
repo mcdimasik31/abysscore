@@ -19,11 +19,13 @@ class VpnDiagnosticsActivity : Activity() {
     private lateinit var connectButton: Button
     private lateinit var deleteButton: Button
     private var importing = false
+    private var importFailure: String? = null
     private val update = object : Runnable {
         override fun run() {
             val state = VpnRuntime.snapshot
             if (!importing) status.text = "${state.state}\nПолучено: ${state.rx} байт\nОтправлено: ${state.tx} байт" +
-                if (VpnProfileStore.exists(this@VpnDiagnosticsActivity)) "\nЛичный профиль сохранён" else "\nИмпортируйте новый личный .conf"
+                (if (VpnProfileStore.exists(this@VpnDiagnosticsActivity)) "\nЛичный профиль сохранён" else "\nИмпортируйте личный .conf") +
+                (importFailure?.let { "\n\n$it" } ?: "")
             importButton.isEnabled = !state.running && !importing
             deleteButton.isEnabled = !state.running && !importing
             connectButton.isEnabled = !importing && VpnProfileStore.exists(this@VpnDiagnosticsActivity)
@@ -45,7 +47,7 @@ class VpnDiagnosticsActivity : Activity() {
             if (VpnRuntime.snapshot.running) startService(Intent(this@VpnDiagnosticsActivity, VpnConnectionService::class.java).setAction("disconnect"))
             else requestConnect()
         } }; root.addView(connectButton)
-        deleteButton = Button(this).apply { text = "Удалить профиль"; setOnClickListener { VpnProfileStore.delete(this@VpnDiagnosticsActivity) } }; root.addView(deleteButton)
+        deleteButton = Button(this).apply { text = "Удалить профиль"; setOnClickListener { VpnProfileStore.delete(this@VpnDiagnosticsActivity); importFailure = null } }; root.addView(deleteButton)
         root.addView(Button(this).apply { text = "Назад"; setOnClickListener { finish() } })
         for (index in 0 until root.childCount) {
             (root.getChildAt(index) as? TextView)?.let { Manrope.apply(it, if (it is Button) 600 else 400); it.gravity = android.view.Gravity.CENTER }
@@ -75,25 +77,27 @@ class VpnDiagnosticsActivity : Activity() {
         if (code == 102 && result == RESULT_OK) startForegroundService(Intent(this, VpnConnectionService::class.java))
         if (code != 101 || result != RESULT_OK || VpnRuntime.snapshot.running) return
         val uri = data?.data ?: return
-        importing = true; status.text = "Проверка профиля…"
+        importFailure = null; importing = true; status.text = "Проверка профиля…"
         worker.execute {
             val imported = runCatching {
-                val bytes = contentResolver.openInputStream(uri)?.use { input ->
-                    val out = java.io.ByteArrayOutputStream()
-                    val buffer = ByteArray(4096)
-                    while (out.size() < 65537) {
-                        val count = input.read(buffer, 0, minOf(buffer.size, 65537 - out.size()))
-                        if (count < 0) break
-                        out.write(buffer, 0, count)
-                    }
-                    out.toByteArray() } ?: error("Read failed")
-                require(bytes.size <= 65536)
-                VpnProfileStore.save(this, String(bytes, Charsets.UTF_8))
+                val text = try {
+                    contentResolver.openInputStream(uri)?.use { VpnProfileImport.read(it) }
+                        ?: throw VpnProfileImport.failure("READ")
+                } catch (_: SecurityException) { throw VpnProfileImport.failure("READ_PERMISSION") }
+                  catch (_: java.io.IOException) { throw VpnProfileImport.failure("READ") }
+                VpnProfileStore.save(this, text)
             }
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 importing = false
-                Toast.makeText(this, if (imported.isSuccess) "Профиль сохранён" else "Не удалось импортировать профиль AmneziaWG.", Toast.LENGTH_LONG).show()
+                if (imported.isSuccess) {
+                    Toast.makeText(this, "Профиль сохранён", Toast.LENGTH_LONG).show()
+                } else {
+                    val message = VpnProfileImport.message(requireNotNull(imported.exceptionOrNull()))
+                    importFailure = message
+                    android.app.AlertDialog.Builder(this).setTitle("Профиль не импортирован")
+                        .setMessage(message).setPositiveButton("Понятно", null).show()
+                }
             }
         }
     }

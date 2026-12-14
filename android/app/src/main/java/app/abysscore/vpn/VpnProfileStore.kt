@@ -5,7 +5,6 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
 import org.amnezia.awg.config.Config
-import java.io.ByteArrayInputStream
 import java.io.File
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -17,13 +16,7 @@ object VpnProfileStore {
     private const val ALIAS = "abysscore.vpn.profile.v1"
     private fun file(context: Context) = AtomicFile(File(context.noBackupFilesDir, "vpn-profile.bin"))
     fun exists(context: Context) = file(context).baseFile.exists()
-    fun parse(text: String): Config {
-        require(text.toByteArray(Charsets.UTF_8).size <= 65536) { "Профиль слишком большой." }
-        val config = Config.parse(ByteArrayInputStream(text.toByteArray(Charsets.UTF_8)))
-        require(config.peers.size == 1 && config.peers[0].endpoint.isPresent) { "Нужен профиль одного сервера с Endpoint." }
-        require(config.`interface`.addresses.isNotEmpty() && config.`interface`.dnsServers.isNotEmpty()) { "В профиле должны быть адрес и DNS." }
-        return config
-    }
+    fun parse(text: String): Config = VpnProfileImport.parse(text)
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (store.getKey(ALIAS, null) as? SecretKey)?.let { return it }
@@ -34,13 +27,20 @@ object VpnProfileStore {
         }.generateKey()
     }
     @Synchronized fun save(context: Context, text: String) {
-        parse(text)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
-        val bytes = byteArrayOf(1, cipher.iv.size.toByte()) + cipher.iv + cipher.doFinal(text.toByteArray(Charsets.UTF_8))
+        val normalized = VpnProfileImport.normalize(text)
+        parse(normalized)
+        val bytes = try {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
+            byteArrayOf(1, cipher.iv.size.toByte()) + cipher.iv + cipher.doFinal(normalized.toByteArray(Charsets.UTF_8))
+        } catch (_: Exception) { throw VpnProfileImport.failure("STORAGE_KEY") }
         val target = file(context)
-        val stream = target.startWrite()
+        val stream = try { target.startWrite() }
+            catch (_: Exception) { throw VpnProfileImport.failure("STORAGE_WRITE") }
         try { stream.write(bytes); target.finishWrite(stream) }
-        catch (error: Exception) { target.failWrite(stream); throw error }
+        catch (_: Exception) {
+            runCatching { target.failWrite(stream) }
+            throw VpnProfileImport.failure("STORAGE_WRITE")
+        }
     }
     @Synchronized fun load(context: Context): Config {
         val bytes = file(context).readFully()
