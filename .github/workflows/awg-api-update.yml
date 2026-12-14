@@ -1,0 +1,34 @@
+name: Проверка репетиции AWG API 028
+on:
+  push:
+    branches: [main]
+    paths: ['scripts/*server-pro-028*', '.github/workflows/awg-api-update.yml']
+  pull_request:
+    paths: ['scripts/*server-pro-028*', '.github/workflows/awg-api-update.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Проверить исходную схему, идентичность узла и защиту очистки
+        run: |
+          python scripts/test-server-pro-028.py
+          python scripts/test-rehearse-server-pro-028.py
+      - name: Подготовить изолированные образы для синтетической базы
+        run: |
+          docker pull postgres:17-alpine
+          docker build -t abysscore-drill-ci server-pro
+      - name: Восстановить дамп схемы 027 и дважды применить 028
+        run: python scripts/integration-rehearse-server-pro-028.py
