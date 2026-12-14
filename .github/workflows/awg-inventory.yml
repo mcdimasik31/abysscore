@@ -1,0 +1,21 @@
+name: Проверка безопасной диагностики AmneziaWG
+on:
+  push:
+    branches: [main]
+    paths: ['scripts/*inspect-amneziawg.py', '.github/workflows/awg-inventory.yml']
+  pull_request:
+    paths: ['scripts/*inspect-amneziawg.py', '.github/workflows/awg-inventory.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  privacy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/test-inspect-amneziawg.py
