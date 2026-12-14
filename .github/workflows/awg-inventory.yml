@@ -34,3 +34,7 @@ jobs:
         run: |
           python -m py_compile scripts/register-managed-awg.py
           python scripts/test-register-managed-awg.py
+      - name: Проверить связь выключенного узла с агентским API без изменения peer
+        run: |
+          python -m py_compile scripts/check-managed-awg-agent.py
+          python scripts/test-managed-awg-agent-check.py
