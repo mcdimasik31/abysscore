@@ -22,6 +22,8 @@ class Host:
     def snapshot(self):return {"generation":self.generation,"peers":dict(self.peers),"lease":self.lease}
     def set_lease(self,value,generation):
         assert generation==self.generation;self.lease=value;self.events.append(("lease",value))
+    def prepare_policy(self,generation):
+        self.events.append(("policy",generation))
     def apply(self,desired,observed,generation):
         assert generation==self.generation;self.events.append(("apply",dict(desired)));self.peers=dict(desired)
 
@@ -37,7 +39,7 @@ class CycleTests(unittest.TestCase):
 
     def test_new_peer_is_armed_before_change_and_extended_only_after_ack(self):
         host=Host();result=m.cycle(host,self.api(plan([peer(1)])),now=lambda:100)
-        self.assertEqual(host.events,[("lease",115),("apply",{key(1):"10.77.0.2/32"}),("lease",220)])
+        self.assertEqual(host.events,[("policy","generation"),("lease",115),("apply",{key(1):"10.77.0.2/32"}),("lease",220)])
         self.assertEqual(result["presentPeers"],1)
 
     def test_revocation_removes_peer_and_zeroes_lease(self):
@@ -89,7 +91,7 @@ class CycleTests(unittest.TestCase):
     def test_pending_deadline_cannot_extend_previous_lease(self):
         host=Host(lease=105)
         m.cycle(host,self.api(plan()),now=lambda:100)
-        self.assertEqual(host.events[0],("lease",105))
+        self.assertEqual(host.events[1],("lease",105))
 
     def test_plan_rejects_unscoped_addresses_duplicates_and_wrong_dialect(self):
         good=plan([peer(1)])
@@ -112,6 +114,15 @@ class CycleTests(unittest.TestCase):
         host.apply({key(2):"10.77.0.3/32"},{key(1):"10.77.0.2/32"},"generation")
         self.assertEqual(host.inside.call_args.args[0],["awg","set","abyssawg0","peer",key(1),"remove",
             "peer",key(2),"allowed-ips","10.77.0.3/32"])
+
+    def test_client_isolation_is_installed_only_in_owned_namespace(self):
+        host=m.Host.__new__(m.Host);host.inside=Mock()
+        host.prepare_policy("generation")
+        self.assertEqual(host.inside.call_args.args,(["sh","-c",m.NETWORK_POLICY],"generation"))
+        for network in ("10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","127.0.0.0/8"):
+            self.assertIn(network,m.NETWORK_POLICY)
+        self.assertIn("INPUT -i abyssawg0 -j DROP",m.NETWORK_POLICY)
+        self.assertIn("! -o eth0 -j DROP",m.NETWORK_POLICY)
 
     def test_failed_cycle_and_interrupted_sleep_always_expire_engine_lease(self):
         host=Mock();host.credential={"serverId":"fixture"};host.h.write=Mock()

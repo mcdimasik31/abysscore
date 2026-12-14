@@ -16,6 +16,8 @@ RUNTIME=Path("/run/abysscore-awg-agent")
 STATUS=RUNTIME/"status.json"
 UUID=re.compile(r"^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$")
 
+NETWORK_POLICY = "set -eu\niptables -C INPUT -i abyssawg0 -j DROP 2>/dev/null || iptables -I INPUT 1 -i abyssawg0 -j DROP\niptables -C FORWARD -i abyssawg0 ! -o eth0 -j DROP 2>/dev/null || iptables -I FORWARD 1 -i abyssawg0 ! -o eth0 -j DROP\nfor network in 0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 169.254.0.0/16 172.16.0.0/12 192.168.0.0/16 224.0.0.0/4 240.0.0.0/4; do\n  iptables -C FORWARD -i abyssawg0 -d \"$network\" -j DROP 2>/dev/null || iptables -I FORWARD 1 -i abyssawg0 -d \"$network\" -j DROP\ndone\n"
+
 class Failure(Exception):pass
 
 def helper():
@@ -88,6 +90,8 @@ def cycle(host,api,now=clock):
         raise Failure("expired_local_lease")
     pending=min(deadline,int(now())+15,view["lease"] if view["lease"] else deadline)
     if pending<=int(now()):raise Failure("cycle_deadline_elapsed")
+    host.prepare_policy(view["generation"])
+    if int(now())>=pending:raise Failure("pending_lease_elapsed")
     host.set_lease(pending,view["generation"])
     host.apply(desired,view["peers"],view["generation"])
     actual=host.snapshot()
@@ -163,6 +167,9 @@ class Host:
         if type(deadline) is not int or deadline<0 or deadline>int(clock())+120:raise Failure("invalid_lease_deadline")
         self.inside(["sh","-c",'printf "%s\\n" "$1" > /run/.abysscore-awg-lease && mv /run/.abysscore-awg-lease /run/abysscore-awg-lease',
             "lease",str(deadline)],generation)
+
+    def prepare_policy(self,generation):
+        self.inside(["sh","-c",NETWORK_POLICY],generation)
 
     def apply(self,desired,observed,generation):
         args=["awg","set",self.h.IFACE]
