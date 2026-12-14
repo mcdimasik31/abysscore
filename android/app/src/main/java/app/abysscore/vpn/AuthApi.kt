@@ -33,18 +33,20 @@ data class RegistrationChallenge(val verificationId:String,val expiresAt:Long,va
 
 object AuthApi {
     private var context:Context?=null
-    private var configuredBase=""
-    private var current:AuthReply?=null
+    @Volatile private var configuredBase=""
+    @Volatile private var current:AuthReply?=null
     @Synchronized fun configure(ctx:Context,base:String) {
         context=ctx.applicationContext
         val normalized=base.trimEnd('/')
         if(configuredBase==normalized && current!=null)return
+        current=null
         configuredBase=normalized
         current=runCatching { AuthSessionStore.load(ctx,normalized) }.getOrElse {
             AuthSessionStore.delete(ctx);null
         }
     }
     @Synchronized fun saved():AuthReply?=current
+    internal fun matches(base:String,account:String)=account.isNotBlank()&&configuredBase==base.trimEnd('/')&&current?.accountId==account
     @Synchronized internal fun <T> forAccount(base:String,account:String,work:(String)->T):T {
         if(current?.accountId!=account)throw AuthApiException(401,"session_changed")
         val token=access(base)

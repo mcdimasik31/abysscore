@@ -20,9 +20,9 @@ object VpnRuntime {
 class VpnConnectionService : Service() {
     private val worker = Executors.newSingleThreadScheduledExecutor()
     private val authorizationWorker = Executors.newSingleThreadScheduledExecutor()
-    private data class Authorization(val token: String, val installation: String, val publicKey: String)
+    private class Authorization(val ready: ManagedReady, var deadline: Long)
     @Volatile private var authorization: Authorization? = null
-    @Volatile private var access: HomeSnapshot? = null
+
     private var backend: GoBackend? = null
     private var startedAt = 0L
     private val tunnel = object : Tunnel {
@@ -48,20 +48,29 @@ class VpnConnectionService : Service() {
             if (backend?.getState(tunnel) == Tunnel.State.UP) return@execute
             try {
                 VpnRuntime.snapshot = VpnSnapshot("Подключение…", true)
-                val config = VpnProfileStore.load(this)
-                if (intent?.action == "subscription-connect") {
-                    val token = intent.getStringExtra("token") ?: error("Missing session")
-                    val install = HomeApi.installationId(this)
-                    val key = config.`interface`.keyPair.publicKey.toBase64()
-                    val confirmed = HomeApi.fetch(getString(R.string.api_base_url), token, install)
-                    check(confirmed.canConnect(SystemClock.elapsedRealtime(), key))
-                    authorization = Authorization(token, install, key); access = confirmed
-                } else check(BuildConfig.DEBUG) { "Subscription authorization required" }
+                val config = if (intent?.action == "managed-connect") {
+                    val account=intent.getStringExtra("account")?:throw ManagedVpnException("SESSION")
+                    val device=intent.getStringExtra("device")?:throw ManagedVpnException("NO_DEVICE")
+                    val requestId=intent.getStringExtra("request")?:throw ManagedVpnException("PROFILE")
+                    val scope=ManagedScope(getString(R.string.api_base_url),account,device)
+                    val local=ManagedVpnStore.load(this,scope)?:throw ManagedVpnException("STORAGE")
+                    if(local.requestId!=requestId)throw ManagedVpnException("PROFILE")
+                    val ready=ManagedReady(scope,requestId,local.publicKey)
+                    val resolved=ManagedVpn.resolve(this,ready)
+                    authorization=Authorization(ready,resolved.deadline)
+                    resolved.config
+                } else {
+                    check(BuildConfig.DEBUG && intent?.action==null)
+                    authorization=null
+                    VpnProfileStore.load(this)
+                }
                 val engine = backend ?: GoBackend(applicationContext).also { backend = it }
                 startedAt = System.currentTimeMillis()
+                checkAllowed()
                 engine.setState(tunnel, Tunnel.State.UP, config)
+                checkAllowed()
                 poll()
-            } catch (_: Exception) { stopTunnel("Не удалось запустить VPN. Проверьте профиль и разрешение VPN.") }
+            } catch (error: Exception) { stopTunnel(if(intent?.action=="managed-connect")ManagedVpn.message(error) else "Не удалось запустить VPN. Проверьте профиль и разрешение VPN.") }
         }
         return START_NOT_STICKY
     }
@@ -78,7 +87,7 @@ class VpnConnectionService : Service() {
         val engine = backend ?: return
         try {
             val auth = authorization
-            if (auth != null && access?.canConnect(SystemClock.elapsedRealtime(), auth.publicKey) != true) {
+            if (auth != null && !allowed(auth)) {
                 stopTunnel("Не удалось подтвердить подписку. Обновите её в приложении."); return
             }
             if (engine.getState(tunnel) != Tunnel.State.UP) { stopTunnel(); return }
@@ -92,14 +101,14 @@ class VpnConnectionService : Service() {
         } catch (_: Exception) { stopTunnel("Ошибка VPN-соединения.") }
     }
     private fun stopTunnel(message: String = "Отключено") {
-        authorization = null; access = null
+        authorization = null
         runCatching { backend?.setState(tunnel, Tunnel.State.DOWN, null) }
         VpnRuntime.snapshot = VpnSnapshot(message)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
     override fun onDestroy() {
-        authorization = null; access = null
+        authorization = null
         authorizationWorker.shutdownNow()
         worker.execute { runCatching { backend?.setState(tunnel, Tunnel.State.DOWN, null) } }
         worker.shutdown()
@@ -107,14 +116,22 @@ class VpnConnectionService : Service() {
     }
     private fun renewAccess() {
         val auth = authorization ?: return
-        val result = runCatching { HomeApi.fetch(getString(R.string.api_base_url), auth.token, auth.installation) }
+        val result = runCatching { ManagedVpn.authorize(this, auth.ready) }
         if (worker.isShutdown) return
         runCatching { worker.execute {
             if (authorization !== auth) return@execute
             result.onSuccess {
-                access = it
-                if (!it.canConnect(SystemClock.elapsedRealtime(), auth.publicKey)) stopTunnel("Подписка или доступ устройства изменились.")
-            }.onFailure { if (it is HomeApiException && it.code == 401) stopTunnel("Войдите в аккаунт повторно.") }
+                auth.deadline=it
+                if (!allowed(auth)) stopTunnel("Не удалось подтвердить доступ устройства.")
+            }.onFailure {
+                if ((it is AuthApiException && it.status in setOf(401,403)) || it is ManagedVpnException)
+                    stopTunnel("Не удалось подтвердить доступ устройства. Проверьте подписку.")
+            }
         } }
+    }
+    private fun allowed(auth:Authorization)=SystemClock.elapsedRealtime()<auth.deadline &&
+        AuthApi.matches(auth.ready.scope.base,auth.ready.scope.account)
+    private fun checkAllowed() {
+        authorization?.let {if(!allowed(it))throw ManagedVpnException("REVOKED")}
     }
 }

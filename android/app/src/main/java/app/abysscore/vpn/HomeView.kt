@@ -30,6 +30,8 @@ class HomeView(private val activity: Activity, private val session: AuthReply?, 
     private var page: String?=null
     private var gateVisible=false
     private var pendingConnect=false
+    private var preparing=false
+    private var managedReady:ManagedReady?=null
     private var lastVpnState="Отключено"
     private val artwork=HomeArtwork(activity)
     private val board=object:FrameLayout(activity) {
@@ -141,7 +143,7 @@ class HomeView(private val activity: Activity, private val session: AuthReply?, 
             if(runtime.state.startsWith("Не ") || runtime.state.startsWith("Ошибка") || runtime.state.startsWith("Войдите") || runtime.state.startsWith("Подписка"))
                 errorLabel.text=runtime.state
         }
-        artwork.powerLabel=if(!preview && runtime.running) { if(runtime.handshake>0)"Выключить" else "Подключение…" } else "Включить"
+        artwork.powerLabel=if(preparing)"Подготовка…" else if(!preview && runtime.running) { if(runtime.handshake>0)"Выключить" else "Подключение…" } else "Включить"
         power.contentDescription=if(!preview && runtime.running)"Отключить VPN" else "Включить VPN"
         artwork.contentDescription="Подписка: ${snapshot?.subscription?.plan ?: "не загружена"}. Срок: ${snapshot?.remaining(elapsed) ?: "не загружен"}. Германия. ${ping?.let { "$it миллисекунд" } ?: "Задержка не измерена"}."
         artwork.importantForAccessibility=IMPORTANT_FOR_ACCESSIBILITY_YES
@@ -200,12 +202,29 @@ class HomeView(private val activity: Activity, private val session: AuthReply?, 
         val data=snapshot ?: run { refresh(); return }
         if(!data.active(SystemClock.elapsedRealtime())) { update(); return }
         if(!data.fresh(SystemClock.elapsedRealtime())) { refresh(); note("Обновите подписку перед подключением."); return }
-        if(data.device==null) { note("Это устройство ещё не добавлено в подписку."); return }
-        if(!data.device.ready) { note("VPN-профиль устройства ещё не готов."); return }
-        pendingConnect=true
-        if(Build.VERSION.SDK_INT>=33 && activity.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
-            activity.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),910)
-        else prepareVpn()
+        if(preparing||pendingConnect)return
+        if(data.device==null) { note("Добавьте это устройство в подписку.");showPage("devices");return }
+        preparing=true;errorLabel.text="Подготавливаем подключение…";update()
+        val account=session?.accountId.orEmpty()
+        network.execute {
+            val result=runCatching {
+                val ready=ManagedVpn.prepare(activity,base,account)
+                val latest=DeviceAccess.withCurrent(activity,base,account,HomeApi.fetch(base,token,installation))
+                ready to latest
+            }
+            handler.post {
+                if(disposed)return@post
+                preparing=false
+                result.onSuccess { (ready,latest)->
+                    if(!AuthApi.matches(base,account))return@onSuccess
+                    managedReady=ready;snapshot=latest;errorLabel.text="";pendingConnect=true;update()
+                    if(Build.VERSION.SDK_INT>=33 && activity.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
+                        activity.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),910)
+                    else prepareVpn()
+                }.onFailure {errorLabel.text=ManagedVpn.message(it)}
+                update()
+            }
+        }
     }
     private fun prepareVpn() {
         val permission=VpnService.prepare(activity)
@@ -215,7 +234,10 @@ class HomeView(private val activity: Activity, private val session: AuthReply?, 
     private fun startVpn() {
         if(!pendingConnect)return
         pendingConnect=false
-        activity.startForegroundService(Intent(activity,VpnConnectionService::class.java).setAction("subscription-connect").putExtra("token",token))
+        val ready=managedReady?:return
+        if(!AuthApi.matches(base,ready.scope.account))return
+        activity.startForegroundService(Intent(activity,VpnConnectionService::class.java).setAction("managed-connect")
+            .putExtra("account",ready.scope.account).putExtra("device",ready.scope.device).putExtra("request",ready.requestId))
     }
     fun permissionResult(code:Int,allowed:Boolean) {
         if(code==910 && pendingConnect)prepareVpn()

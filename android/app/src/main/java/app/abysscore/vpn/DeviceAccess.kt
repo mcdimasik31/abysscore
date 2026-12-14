@@ -83,6 +83,13 @@ internal object DeviceAccess {
     }
     fun account(base:String,account:String,path:String,method:String="GET",body:JSONObject?=null):JSONObject =
         AuthApi.forAccount(base,account) {token->request(base,path,method,"Bearer $token",body)}
+    fun device(ctx:Context,base:String,account:String,path:String,method:String="GET",body:JSONObject?=null):JSONObject {
+        if(!AuthApi.matches(base,account))throw ManagedVpnException("SESSION")
+        val token=DeviceTokenStore.load(ctx,base,account)?:throw ManagedVpnException("NO_DEVICE")
+        val result=request(base,path,method,"Device $token",body)
+        if(!AuthApi.matches(base,account))throw ManagedVpnException("SESSION")
+        return result
+    }
     fun current(ctx:Context,base:String,account:String):JSONObject? {
         val token=DeviceTokenStore.load(ctx,base,account)?:return null
         val result=try{request(base,"/v1/access/device","GET","Device $token")}catch(e:AuthApiException){if(e.status==401)return null;throw e}
