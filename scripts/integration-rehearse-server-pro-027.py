@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory() as directory:
             "--env-file",str(root/"source.env"),"--tmpfs","/var/lib/postgresql/data:rw,size=268435456",
             "postgres:17-alpine"]).decode().strip()
         deadline=time.monotonic()+90
-        while subprocess.run(["docker","exec",source,"pg_isready","-U","abysscore_rehearsal"],capture_output=True,timeout=10).returncode:
+        while subprocess.run(["docker","exec",source,"pg_isready","-h","127.0.0.1","-U","abysscore_rehearsal"],capture_output=True,timeout=10).returncode:
             if time.monotonic()>deadline:raise RuntimeError("fixture_start_failed")
             time.sleep(1)
         prepare="""import fs from 'node:fs';import pg from 'pg';
@@ -53,6 +53,11 @@ await db.query('COMMIT');console.log('true')}finally{db.release();await pool.end
         assert o.state["backupRestored"] and o.state["originalDataPreserved"]
         assert o.state["migrationPasses"]==2
         print("ISOLATED_RESTORE_AND_MIGRATIONS_OK")
+    except Exception:
+        # Synthetic CI data only; never used by the VPS entrypoint.
+        print((root/"operation.log").read_text(errors="replace")[-16000:])
+        print(subprocess.run(["docker","logs",o.name],capture_output=True,text=True).stdout[-8000:])
+        raise
     finally:
         if o.name!=source:o.cleanup()
         if getattr(o,"live_db",None):

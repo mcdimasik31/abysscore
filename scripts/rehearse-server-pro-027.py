@@ -173,7 +173,7 @@ class Rehearsal:
           self.pg_image])
         deadline=time.monotonic()+90
         while True:
-            result=subprocess.run(["docker","exec",self.name,"pg_isready","-U","abysscore_rehearsal","-d","abysscore_rehearsal"],capture_output=True,timeout=10)
+            result=subprocess.run(["docker","exec",self.name,"pg_isready","-h","127.0.0.1","-U","abysscore_rehearsal","-d","abysscore_rehearsal"],capture_output=True,timeout=10)
             if result.returncode==0:break
             if time.monotonic()>deadline:raise RuntimeError("clone_not_ready")
             time.sleep(1)
