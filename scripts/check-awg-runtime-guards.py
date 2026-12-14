@@ -18,6 +18,7 @@ class RuntimeGuards(unittest.TestCase):
         self.assertEqual(args[args.index("--network")+1],"none")
         self.assertEqual(args[-2:],["-f","abyssprobe"])
         self.assertIn("NET_ADMIN",args)
+        self.assertEqual(args[args.index("--pull")+1],"never")
         for forbidden in ("-p","--publish","--privileged","--restart","--volumes-from","/var/run/docker.sock"):
             self.assertNotIn(forbidden,args)
 

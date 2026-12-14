@@ -65,7 +65,7 @@ def probe_arguments(image,name,nonce,binary,folder):
     if (not IMAGE.fullmatch(image) or not re.fullmatch(r"abysscore-awg-probe-[0-9a-f]{16}",name)
         or not re.fullmatch(r"[0-9a-f]{32}",nonce) or binary not in BINARIES):
         raise Failure("invalid_probe_identity")
-    return ["docker","run","-d","--name",name,"--label",LABEL+"="+nonce,
+    return ["docker","run","-d","--pull","never","--name",name,"--label",LABEL+"="+nonce,
         "--network","none","--memory","128m","--memory-swap","128m","--cpus","0.5",
         "--pids-limit","64","--cap-add","NET_ADMIN","--device","/dev/net/tun",
         "--mount","type=bind,source="+str(folder)+",target=/probe,readonly",
