@@ -87,7 +87,8 @@ test('pre-release lifecycle: all tier limits, session rotation, guest isolation 
     await expect(200,'GET',url+'/connection',null,guest);
     await pool.query("UPDATE vpn_subscriptions SET lifetime=true,expires_at=NULL WHERE account_id=$1",[reg.account.id]);
     const permission=await expect(200,'GET',url+'/authorization',null,guest);
-    assert.equal(permission.remainingSeconds,120);
+    // Remaining time decreases after the agent acknowledgment; HTTP checks do not renew it.
+    assert.ok(permission.remainingSeconds>0&&permission.remainingSeconds<=120);
     assert.equal((await expect(200,'GET','/v1/access/device',null,guest)).lifetime,true);
     await pool.query("UPDATE vpn_subscriptions SET lifetime=false,expires_at=now()+interval '30 days' WHERE account_id=$1",[reg.account.id]);
     // All twenty devices use one source IP. Other devices cannot borrow the request,
